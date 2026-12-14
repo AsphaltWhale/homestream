@@ -14,6 +14,14 @@ router = APIRouter(prefix="/api/library", tags=["library"])
 MAX_LIMIT = 500
 
 
+@router.get("/scan-status")
+def scan_status():
+    """Public, minimal: whether a library scan is running right now."""
+    from .. import scanstate
+
+    return scanstate.snapshot()
+
+
 def _track_dict(t: Track) -> dict:
     return {
         "id": t.id,

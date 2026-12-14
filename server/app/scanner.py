@@ -216,9 +216,16 @@ def full_scan(db: Session, root: Path) -> dict:
 def full_scan_threadsafe(root: Path) -> dict:
     """Open own session; safe to call from a thread (background tasks, CLI)."""
     from .db import SessionLocal
+    from . import scanstate
 
+    scanstate.mark_start()
     db = SessionLocal()
     try:
-        return full_scan(db, root)
+        stats = full_scan(db, root)
+    except Exception:
+        scanstate.mark_finish(None)  # don't leave running=true stuck
+        raise
     finally:
         db.close()
+    scanstate.mark_finish(stats)
+    return stats

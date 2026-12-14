@@ -238,3 +238,20 @@ def test_rescan_prunes(client, auth, music_dir: Path):
     r = client.post("/api/admin/rescan", headers=auth)
     assert r.status_code == 200
     assert r.json()["removed"] >= 1
+
+
+def test_scan_status_endpoint(client, auth):
+    # public endpoint, no auth required
+    r = client.get("/api/library/scan-status")
+    assert r.status_code == 200
+    body = r.json()
+    assert set(body) == {"running", "started_at", "last_run_at", "last_stats"}
+    assert body["running"] is False
+
+    # after a rescan the state reflects the finished run
+    r2 = client.post("/api/admin/rescan", headers=auth)
+    assert r2.status_code == 200
+    body2 = client.get("/api/library/scan-status").json()
+    assert body2["running"] is False
+    assert body2["last_run_at"] is not None
+    assert body2["last_stats"] is not None
