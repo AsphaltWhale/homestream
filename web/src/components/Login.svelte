@@ -24,7 +24,7 @@
         throw new Error(j.detail || 'Не удалось войти');
       }
       const body = await res.json();
-      setToken(body.access_token);
+      setToken(body.access_token, body.expires_in);
       onLogin(body.user);
     } catch (e2) {
       err = e2.message;

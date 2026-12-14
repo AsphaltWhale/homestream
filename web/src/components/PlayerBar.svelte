@@ -90,18 +90,18 @@
   <div class="pb-center">
     <div class="pb-buttons">
       <button
-        class="icon-btn"
+        class="icon-btn btn-shuffle"
         class:active={$player.shuffle}
         title="Перемешать"
         onclick={toggleShuffle}>🔀</button>
-      <button class="icon-btn" title="Предыдущий" onclick={prev}>⏮</button>
+      <button class="icon-btn btn-prev" title="Предыдущий (Ctrl+←)" onclick={prev}>⏮</button>
       <button
         class="play-btn"
-        title={$player.playing ? 'Пауза' : 'Играть'}
+        title={$player.playing ? 'Пауза (Space)' : 'Играть (Space)'}
         onclick={togglePlay}>{$player.buffering ? '…' : $player.playing ? '⏸' : '▶'}</button>
-      <button class="icon-btn" title="Следующий" onclick={() => next(false)}>⏭</button>
+      <button class="icon-btn btn-next" title="Следующий (Ctrl+→)" onclick={() => next(false)}>⏭</button>
       <button
-        class="icon-btn"
+        class="icon-btn btn-repeat"
         class:active={$player.repeat !== 'off'}
         title="Повтор: {$player.repeat === 'off' ? 'выкл' : $player.repeat === 'all' ? 'все' : 'один'}"
         onclick={cycleRepeat}>{$player.repeat === 'one' ? '🔂' : '🔁'}</button>
@@ -177,6 +177,7 @@
 
     <input
       type="range"
+      class="vol-slider"
       min="0"
       max="1"
       step="0.05"

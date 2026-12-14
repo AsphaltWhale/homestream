@@ -2,8 +2,9 @@
   import { onMount } from 'svelte';
   import { route, navigate } from './lib/router.js';
   import { user, search, toast } from './lib/stores.js';
-  import { api, getToken, clearToken } from './lib/api.js';
+  import { api, getToken, clearToken, initAuth } from './lib/api.js';
   import { initPlayer } from './lib/player.js';
+  import { initHotkeys, initMediaSession } from './lib/media.js';
   import Login from './components/Login.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import PlayerBar from './components/PlayerBar.svelte';
@@ -20,6 +21,9 @@
 
   onMount(() => {
     initPlayer();
+    initHotkeys();
+    initMediaSession();
+    initAuth();
     if (getToken()) {
       api('/api/auth/me')
         .then((u) => user.set(u))

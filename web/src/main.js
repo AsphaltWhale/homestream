@@ -2,4 +2,6 @@ import { mount } from 'svelte';
 import App from './App.svelte';
 import './styles.css';
 
-mount(App, document.getElementById('app'));
+// Svelte 5: mount(component, { target }) — the old positional form yields
+// options.target === undefined and crashes with "appendChild of undefined".
+mount(App, { target: document.getElementById('app') });

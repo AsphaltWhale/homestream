@@ -11,6 +11,10 @@ let lastSave = 0;
 let pendingSeek = null;
 
 const posKey = (id) => `hs_pos_${id}`;
+// M3.1: the whole playback context survives page reloads
+const PERSIST_KEY = '***';
+const PERSIST_MAX_QUEUE = 2000;
+const PERSIST_FIELDS = ['queue', 'order', 'pos', 'mode', 'repeat', 'shuffle', 'volume'];
 
 export function savedPosition(id) {
   return Number(localStorage.getItem(posKey(id)) || 0);
@@ -25,6 +29,43 @@ function curTrack() {
   return p.queue[p.order[p.pos]] || null;
 }
 
+function persistSnapshot(p) {
+  const out = {};
+  for (const k of PERSIST_FIELDS) out[k] = p[k];
+  if (Array.isArray(out.queue)) out.queue = out.queue.slice(0, PERSIST_MAX_QUEUE);
+  return JSON.stringify(out);
+}
+
+function persistState() {
+  try {
+    localStorage.setItem(PERSIST_KEY, persistSnapshot(get(player)));
+  } catch { /* quota exceeded — не критично */ }
+}
+
+/** Restore the saved queue/context. Returns true if something was restored. */
+export function restoreQueue() {
+  try {
+    const raw = localStorage.getItem(PERSIST_KEY);
+    if (!raw) return false;
+    const s = JSON.parse(raw);
+    if (!s || !Array.isArray(s.queue) || !s.queue.length || !Array.isArray(s.order)) return false;
+    const patch = {};
+    for (const k of PERSIST_FIELDS) if (s[k] !== undefined) patch[k] = s[k];
+    if (!patch.order.length || patch.pos == null || patch.pos >= patch.order.length) return false;
+    player.update((p) => ({
+      ...p,
+      ...patch,
+      playing: false,
+      time: 0,
+      duration: 0,
+      buffering: false,
+    }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function cleanupSource() {
   if (hls) {
     hls.destroy();
@@ -37,7 +78,25 @@ function cleanupSource() {
 
 /** Wire audio element events into the store. Call once at startup. */
 export function initPlayer() {
+  // M3.1: restore the queue/context from the previous session (paused)
+  const restored = restoreQueue();
   audio.volume = get(player).volume;
+
+  // persist queue/mode/etc. whenever the static part of the state changes
+  let persistT = 0;
+  let lastPersisted = persistSnapshot(get(player));
+  player.subscribe((p) => {
+    const snap = persistSnapshot(p);
+    if (snap === lastPersisted) return;
+    lastPersisted = snap;
+    clearTimeout(persistT);
+    persistT = setTimeout(persistState, 400);
+  });
+
+  window.addEventListener('pagehide', () => {
+    savePosition(curTrack(), audio.currentTime);
+    persistState();
+  });
 
   audio.addEventListener('loadedmetadata', () => {
     player.update((p) => ({ ...p, duration: audio.duration || 0 }));
@@ -70,7 +129,11 @@ export function initPlayer() {
   });
 
   audio.addEventListener('play', () => player.update((p) => ({ ...p, playing: true })));
-  audio.addEventListener('pause', () => player.update((p) => ({ ...p, playing: false })));
+  audio.addEventListener('pause', () => {
+    player.update((p) => ({ ...p, playing: false }));
+    // flush the position immediately so a reload right after pause resumes correctly
+    savePosition(curTrack(), audio.currentTime);
+  });
   audio.addEventListener('waiting', () => player.update((p) => ({ ...p, buffering: true })));
   audio.addEventListener('playing', () => player.update((p) => ({ ...p, buffering: false })));
 
@@ -81,6 +144,8 @@ export function initPlayer() {
     if (t) notify(`Не удалось воспроизвести «${t.title}», пропускаю…`);
     next(true);
   });
+
+  if (restored) loadCurrent(false);
 }
 
 function loadCurrent(autoplay = true, seekTo = null) {
@@ -229,6 +294,28 @@ export function cycleRepeat() {
 export function seek(t) {
   audio.currentTime = t;
   player.update((p) => ({ ...p, time: t }));
+}
+
+/** Seek relative to the current position (hotkeys). */
+export function seekBy(delta) {
+  if (!audio.currentSrc && !hls) return;
+  const p = get(player);
+  const dur = audio.duration && isFinite(audio.duration) ? audio.duration : p.duration;
+  let t = (audio.currentTime || 0) + delta;
+  if (dur) t = Math.min(Math.max(t, 0), Math.max(dur - 0.5, 0));
+  seek(t);
+}
+
+let lastVolume = 0.9;
+
+export function toggleMute() {
+  const p = get(player);
+  if (p.volume > 0) {
+    lastVolume = p.volume;
+    setVolume(0);
+  } else {
+    setVolume(lastVolume || 0.9);
+  }
 }
 
 export function setVolume(v) {

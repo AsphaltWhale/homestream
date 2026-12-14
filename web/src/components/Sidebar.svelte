@@ -25,10 +25,10 @@
 </script>
 
 <aside class="sidebar">
-  <div class="logo">🎧 Homestream</div>
+  <div class="logo"><span class="logo-icon">🎧</span><span class="logo-text">Homestream</span></div>
   {#each links as l}
-    <a class="nav-link" class:active={active === l.to} href={'#' + l.to}>
-      <span>{l.icon}</span> {l.label}
+    <a class="nav-link" class:active={active === l.to} href={'#' + l.to} title={l.label}>
+      <span class="nav-ico">{l.icon}</span><span class="nav-label">{l.label}</span>
     </a>
   {/each}
   <div class="sidebar-footer">
