@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.concurrency import run_in_threadpool
@@ -99,3 +100,12 @@ app.include_router(stream.router)
 @app.get("/api/health")
 def health():
     return {"status": "ok", "version": app.version}
+
+
+# Serve the built web player (web/dist) if it exists, so the whole product
+# runs from a single process. API routes are registered first and win.
+_WEB_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
+if _WEB_DIST.is_dir():
+    from fastapi.staticfiles import StaticFiles
+
+    app.mount("/", StaticFiles(directory=str(_WEB_DIST), html=True), name="web")

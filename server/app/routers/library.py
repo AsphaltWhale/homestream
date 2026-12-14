@@ -81,6 +81,43 @@ def artist_albums(artist_id: int, db: Session = Depends(get_db), _=Depends(get_c
     }
 
 
+@router.get("/albums")
+def list_albums(
+    search: str = Query(default="", max_length=200),
+    limit: int = Query(default=100, ge=1, le=MAX_LIMIT),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    _=Depends(get_current_user),
+):
+    q = select(Album)
+    if search:
+        q = q.where(Album.title_norm.like(f"%{search.casefold()}%"))
+    total = db.scalar(select(func.count()).select_from(q.subquery()))
+    rows = db.scalars(
+        q.outerjoin(Artist, Album.artist_id == Artist.id)
+        .order_by(Album.title.asc(), Album.id.asc())
+        .limit(limit)
+        .offset(offset)
+    ).unique().all()
+    items = []
+    for al in rows:
+        cover_track = db.scalar(
+            select(Track.id)
+            .where(Track.album_id == al.id, Track.has_cover.is_(True))
+            .order_by(Track.disc_no.asc(), Track.track_no.asc())
+            .limit(1)
+        )
+        items.append({
+            "id": al.id,
+            "title": al.title,
+            "year": al.year,
+            "artist": al.artist.name if al.artist else None,
+            "track_count": db.scalar(select(func.count(Track.id)).where(Track.album_id == al.id)),
+            "cover_url": f"/api/stream/covers/{cover_track}" if cover_track else None,
+        })
+    return {"total": total, "items": items}
+
+
 @router.get("/albums/{album_id}")
 def album_detail(album_id: int, db: Session = Depends(get_db), _=Depends(get_current_user)):
     album = db.get(Album, album_id)

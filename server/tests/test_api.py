@@ -1,6 +1,8 @@
 """End-to-end API tests against the real app (isolated tmp data dir)."""
 from __future__ import annotations
 
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -9,6 +11,8 @@ from .conftest import ADMIN_PW, USER_PW, make_wav
 
 STAGING = Path(__file__).resolve().parent.parent / ".pytest_tmp" / "staging"
 STAGING.mkdir(parents=True, exist_ok=True)
+
+HAS_FFMPEG = shutil.which("ffmpeg") is not None
 
 
 def test_health(client):
@@ -94,6 +98,50 @@ def test_upload_and_scan(client, auth, music_dir: Path):
     assert r.json()["total"] >= 1
 
     wav.unlink(missing_ok=True)
+
+
+@pytest.mark.skipif(not HAS_FFMPEG, reason="ffmpeg not installed")
+def test_list_albums(client, auth):
+    # the scanner only creates albums for files with an album tag, so
+    # generate a tiny tagged mp3 with ffmpeg (same pattern as test_stream)
+    mp3 = STAGING / "album_test.mp3"
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=8000:cl=mono",
+            "-t", "0.25",
+            "-metadata", "title=Album Test Song",
+            "-metadata", "artist=Album Test Artist",
+            "-metadata", "album=Pytest Album",
+            "-id3v2_version", "3",
+            str(mp3),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    r = client.post(
+        "/api/upload",
+        files={"files": ("album_test.mp3", mp3.read_bytes(), "audio/mpeg")},
+        headers=auth,
+    )
+    assert r.status_code == 200, r.text
+
+    r = client.get("/api/library/albums", params={"search": "Pytest Album"}, headers=auth)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["total"] >= 1
+    first = body["items"][0]
+    assert {"id", "title", "year", "artist", "track_count", "cover_url"} <= set(first)
+    assert first["title"] == "Pytest Album"
+    assert first["artist"] == "Album Test Artist"
+
+    # unfiltered listing works too
+    r = client.get("/api/library/albums", headers=auth)
+    assert r.json()["total"] >= 1
+
+    r = client.get("/api/library/albums", params={"search": "no-such-album-xyz"}, headers=auth)
+    assert r.json()["total"] == 0
+
+    mp3.unlink(missing_ok=True)
 
 
 def test_upload_path_traversal_rejected(client, auth):
