@@ -94,9 +94,19 @@ homestream/
 └── docs/
 ```
 
+## 4.1 Деплой: Docker (требование от 2026-12-14)
+- Сервер поставлен в контейнер с первого этапа: `server/Dockerfile` (python:3.12-slim + ffmpeg) + `docker-compose.yml`.
+- Тома: `music/` (коллекция, ro для контейнера кроме upload), `data/` (SQLite + кэш HLS + обложки).
+- Конфиг через env: `HS_MUSIC_DIR`, `HS_DATA_DIR`, `HS_SECRET_KEY`, `HS_ADMIN_USER`, `HS_ADMIN_PASSWORD`.
+
+## 4.2 Загрузка музыки админом (требование от 2026-12-14)
+- `POST /api/upload` (только admin): multipart, много файлов за один запрос, потоковая запись на диск без буферизации в памяти.
+- Опциональный параметр `target` — подпапка в коллекции.
+- После записи — инкрементальный rescan именно этих файлов; отчёт о добавленных/пропущенных.
+
 ## 5. Этапы
-- **M0** — проектирование (текущий) ✅
-- **M1** — server core: скан, SQLite, REST, auth
+- **M0** — проектирование ✅
+- **M1** — server core ✅ (2026-12-14): скан, SQLite, REST (library/playlists/admin/upload), JWT-auth + роли, Docker, pytest (12 кейсов)
 - **M2** — стриминг: оригинал + HLS-лестница + кэш
 - **M3** — web-плеер v1
 - **M4** — Tauri desktop

@@ -1,0 +1,18 @@
+services:
+  homestream:
+    build: ./server
+    container_name: homestream
+    ports:
+      - "8000:8000"
+    volumes:
+      # host dirs must be writable by uid 1000 inside the container:
+      #   chown -R 1000:1000 music data
+      - ./music:/music
+      - ./data:/data
+    environment:
+      HS_ADMIN_USER: ${HS_ADMIN_USER:-admin}
+      HS_ADMIN_PASSWORD: ${HS_ADMIN_PASSWORD:-}
+      HS_SECRET_KEY: ${HS_SEC…Y:-}
+      HS_RESCAN_INTERVAL_MIN: ${HS_RESCAN_INTERVAL_MIN:-60}
+      HS_ACCESS_TTL_MIN: ${HS_ACCESS_TTL_MIN:-720}
+    restart: unless-stopped

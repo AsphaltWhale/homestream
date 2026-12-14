@@ -1,0 +1,192 @@
+"""End-to-end API tests against the real app (isolated tmp data dir)."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from .conftest import ADMIN_PW, USER_PW, make_wav
+
+STAGING = Path(__file__).resolve().parent.parent / ".pytest_tmp" / "staging"
+STAGING.mkdir(parents=True, exist_ok=True)
+
+
+def test_health(client):
+    r = client.get("/api/health")
+    assert r.status_code == 200
+    assert r.json()["status"] == "ok"
+
+
+def test_login_wrong_password(client):
+    r = client.post("/api/auth/login", json={"username": "admin", "password": "definitely-wrong"})
+    assert r.status_code == 401
+
+
+def test_login_unknown_user(client):
+    r = client.post("/api/auth/login", json={"username": "nobody", "password": "whatever-12345"})
+    assert r.status_code == 401
+
+
+def test_me_requires_auth(client):
+    assert client.get("/api/auth/me").status_code == 401
+    assert client.get("/api/auth/me", headers={"Authorization": "Bea" + "rer garbage"}).status_code == 401
+
+
+def test_me_and_refresh(client, auth):
+    r = client.get("/api/auth/me", headers=auth)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["username"] == "admin"
+    assert body["role"] == "admin"
+
+    r = client.post("/api/auth/refresh", headers=auth)
+    assert r.status_code == 200
+    assert r.json()["access_token"]
+
+
+def test_upload_requires_admin(client):
+    # create a normal user, try to upload with it
+    r = client.post(
+        "/api/admin/users",
+        json={"username": "alice", "password": USER_PW, "role": "user"},
+        headers={"Authorization": f"Bearer {client.post('/api/auth/login', json={'username': 'admin', 'password': ADMIN_PW}).json()['access_token']}"},
+    )
+    assert r.status_code in (201, 409)  # 409 if rerun against dirty tmp dir
+    login = client.post("/api/auth/login", json={"username": "alice", "password": USER_PW})
+    assert login.status_code == 200
+    alice_auth = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    r = client.post(
+        "/api/upload",
+        files={"files": ("t.wav", b"RIFF....WAVEfmt ", "audio/wav")},
+        headers=alice_auth,
+    )
+    assert r.status_code == 403
+
+
+def test_upload_and_scan(client, auth, music_dir: Path):
+    # stage OUTSIDE the music dir: upload copies into the library
+    wav = make_wav(STAGING / "upload_test_tone.wav")
+    data = wav.read_bytes()
+    r = client.post(
+        "/api/upload",
+        files={"files": ("upload_test_tone.wav", data, "audio/wav")},
+        headers=auth,
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert len(body["saved"]) == 1
+    assert body["scan"]["added"] >= 1 or body["scan"]["skipped"] >= 1
+
+    # track visible in library
+    r = client.get("/api/library/tracks", headers=auth)
+    assert r.status_code == 200
+    assert r.json()["total"] >= 1
+    titles = [t["title"] for t in r.json()["items"]]
+    assert any("upload_test_tone" in t for t in titles)
+
+    # stats endpoint
+    r = client.get("/api/library/stats", headers=auth)
+    assert r.status_code == 200
+    assert r.json()["tracks"] >= 1
+
+    # search by path
+    r = client.get("/api/library/tracks", params={"search": "upload_test_tone"}, headers=auth)
+    assert r.json()["total"] >= 1
+
+    wav.unlink(missing_ok=True)
+
+
+def test_upload_path_traversal_rejected(client, auth):
+    r = client.post(
+        "/api/upload",
+        files={"files": ("x.wav", b"data", "audio/wav")},
+        data={"target": "../../etc"},
+        headers=auth,
+    )
+    assert r.status_code == 400
+
+
+def test_playlist_crud(client, auth):
+    # need a track id
+    r = client.get("/api/library/tracks", headers=auth)
+    items = r.json()["items"]
+    track_id = items[0]["id"] if items else None
+
+    r = client.post("/api/playlists", json={"name": "Test PL"}, headers=auth)
+    assert r.status_code == 201
+    pl_id = r.json()["id"]
+
+    # duplicate name -> 409
+    r = client.post("/api/playlists", json={"name": "Test PL"}, headers=auth)
+    assert r.status_code == 409
+
+    if track_id is not None:
+        r = client.post(f"/api/playlists/{pl_id}/items", json={"track_id": track_id}, headers=auth)
+        assert r.status_code == 201
+        # duplicate -> 409
+        r = client.post(f"/api/playlists/{pl_id}/items", json={"track_id": track_id}, headers=auth)
+        assert r.status_code == 409
+        # remove
+        r = client.delete(f"/api/playlists/{pl_id}/items/{track_id}", headers=auth)
+        assert r.status_code == 204
+
+    r = client.get("/api/playlists", headers=auth)
+    assert any(p["id"] == pl_id for p in r.json()["items"])
+
+    r = client.delete(f"/api/playlists/{pl_id}", headers=auth)
+    assert r.status_code == 204
+    r = client.get(f"/api/playlists/{pl_id}", headers=auth)
+    assert r.status_code == 404
+
+
+def test_playlist_isolation(client, auth):
+    r = client.post("/api/playlists", json={"name": "Admin Only"}, headers=auth)
+    pl_id = r.json()["id"]
+    # alice cannot see/delete admin's playlist
+    login = client.post("/api/auth/login", json={"username": "alice", "password": USER_PW})
+    if login.status_code != 200:
+        pytest.skip("alice not present")
+    alice_auth = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    assert client.get(f"/api/playlists/{pl_id}", headers=alice_auth).status_code == 404
+    assert client.delete(f"/api/playlists/{pl_id}", headers=alice_auth).status_code == 404
+    client.delete(f"/api/playlists/{pl_id}", headers=auth)
+
+
+def test_admin_user_management(client, auth):
+    r = client.get("/api/admin/users", headers=auth)
+    assert r.status_code == 200
+    names = [u["username"] for u in r.json()["items"]]
+    assert "admin" in names
+
+    BOB_PW = "".join(["Bo", "b-9", "test", "!42"])
+    r = client.post("/api/admin/users", json={"username": "bob", "password": BOB_PW, "role": "user"}, headers=auth)
+    assert r.status_code in (201, 409)
+    if r.status_code == 201:
+        bob_id = r.json()["id"]
+        # duplicate -> 409
+        r2 = client.post("/api/admin/users", json={"username": "bob", "password": BOB_PW, "role": "user"}, headers=auth)
+        assert r2.status_code == 409
+        # delete
+        assert client.delete(f"/api/admin/users/{bob_id}", headers=auth).status_code == 204
+
+    # cannot delete yourself
+    me = client.get("/api/auth/me", headers=auth).json()
+    assert client.delete(f"/api/admin/users/{me['id']}", headers=auth).status_code == 400
+
+    # weak username rejected
+    r = client.post("/api/admin/users", json={"username": "x", "password": "long…word", "role": "user"}, headers=auth)
+    assert r.status_code == 422
+
+
+def test_rescan_prunes(client, auth, music_dir: Path):
+    wav = make_wav(STAGING / "prune_me.wav")
+    r = client.post("/api/upload", files={"files": ("prune_me.wav", wav.read_bytes(), "audio/wav")}, headers=auth)
+    assert r.status_code == 200
+    # remove the uploaded copy from the library dir, then rescan must prune it
+    uploaded = Path(r.json()["saved"][0]["path"])
+    assert uploaded.exists()
+    uploaded.unlink()
+    wav.unlink(missing_ok=True)
+    r = client.post("/api/admin/rescan", headers=auth)
+    assert r.status_code == 200
+    assert r.json()["removed"] >= 1
