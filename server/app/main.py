@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import get_settings
 from .db import SessionLocal, init_db
 from .models import User
-from .routers import admin, auth, library, playlists, upload
+from .routers import admin, auth, library, playlists, stream, upload
 from .security import hash_password
 from .scanner import full_scan_threadsafe
 
@@ -93,6 +93,7 @@ app.include_router(library.router)
 app.include_router(playlists.router)
 app.include_router(admin.router)
 app.include_router(upload.router)
+app.include_router(stream.router)
 
 
 @app.get("/api/health")

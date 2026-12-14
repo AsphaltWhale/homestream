@@ -29,6 +29,9 @@ def _track_dict(t: Track) -> dict:
         "codec": t.codec,
         "file_size": t.file_size,
         "has_cover": t.has_cover,
+        "stream_url": f"/api/stream/{t.id}/original",
+        "hls_url": f"/api/stream/{t.id}/hls/master.m3u8",
+        "cover_url": f"/api/stream/covers/{t.id}",
     }
 
 

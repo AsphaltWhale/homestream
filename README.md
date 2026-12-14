@@ -9,7 +9,8 @@
 - Стриминг: lossless-оригинал + адаптивная HLS-лестница 96/160/320 kbps AAC с ленивым транскодом и LRU-кэшем (FFmpeg).
 
 ## Статус
-🚧 M1 (server core) готов — скан библиотеки, SQLite, REST API, JWT-auth, роли, личные плейлисты, загрузка музыки админом.
+🚧 M2 (стриминг) готов — lossless-оригинал с Range-запросами, HLS-лестница 96/160/320 kbps с ленивым транскодом ffmpeg и LRU-кэшем на диске, обложки из встроенных тегов/сайдкаров, JWT также через `?token=*** для `<audio>`/hls.js.
+M1 (server core): скан библиотеки, SQLite, REST API, JWT-auth, роли, личные плейлисты, загрузка музыки админом.
 См. вехи в [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §5 и [docs/TZ-draft.md](docs/TZ-draft.md).
 
 ## Стек

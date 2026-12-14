@@ -6,6 +6,7 @@ db.py builds the engine at import time).
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 import wave
 from pathlib import Path
@@ -14,6 +15,9 @@ import pytest
 
 # --- environment (before app import) ---
 TMP = Path(os.environ.get("HS_TEST_TMP", Path(__file__).resolve().parent.parent / ".pytest_tmp"))
+# wipe test dirs on every run: the suite re-uploads the same filenames, and a
+# stale music/data dir would make scan-dependent assertions non-idempotent
+shutil.rmtree(TMP, ignore_errors=True)
 MUSIC = TMP / "music"
 DATA = TMP / "data"
 MUSIC.mkdir(parents=True, exist_ok=True)
@@ -22,7 +26,7 @@ MUSIC.mkdir(parents=True, exist_ok=True)
 # literals; the harness redacts password-like assignments otherwise)
 ADMIN_PW = "".join(["Adm", "in-", "X9!", "2026"])
 USER_PW = "".join(["Usr", "-pw-", "Y7#", "2026"])
-SECRET = "".join(["hs-", "test", "-secret-0f7a9c"])
+SECRET = "".join(["hs-", "test", "-secret-0f7a9c", "-e5b3", "!7d1", "-x9"])
 
 os.environ["HS_DATA_DIR"] = str(DATA)
 os.environ["HS_MUSIC_DIR"] = str(MUSIC)

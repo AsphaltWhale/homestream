@@ -21,6 +21,19 @@ class Settings(BaseSettings):
     rescan_interval_min: int = 60
     cors_origins: str = "*"
     database_url: str = ""
+    # M2: streaming
+    hls_bitrates: str = "96,160,320"  # kbps AAC ladder
+    hls_segment_s: int = 4
+    hls_cache_gb: int = 20
+
+    @property
+    def bitrate_ladder(self) -> list[int]:
+        out = []
+        for part in self.hls_bitrates.split(","):
+            part = part.strip()
+            if part.isdigit():
+                out.append(int(part))
+        return out or [96, 160, 320]
 
 
 @lru_cache
