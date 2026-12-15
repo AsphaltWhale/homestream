@@ -9,3 +9,8 @@ music/
 *.db
 *.db-wal
 *.db-shm
+
+# Desktop (Tauri) build artifacts
+desktop/node_modules/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/

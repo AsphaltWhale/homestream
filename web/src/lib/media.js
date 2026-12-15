@@ -60,6 +60,17 @@ export function initHotkeys() {
         break;
     }
   });
+
+  // Desktop shell (Tauri): global hotkeys (media keys, Ctrl+Alt+P/←/→)
+  // arrive as CustomEvents on window — see desktop/src-tauri/src/main.rs.
+  // No-ops in a plain browser tab.
+  window.addEventListener('hs-hk', (e) => {
+    switch (e.detail) {
+      case 'playpause': togglePlay(); break;
+      case 'next': next(false); break;
+      case 'prev': prev(); break;
+    }
+  });
 }
 
 /** Media Session: metadata, action handlers, lock-screen position state. */
