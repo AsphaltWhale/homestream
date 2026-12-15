@@ -31,7 +31,8 @@ def _tag_value(tags, *keys):
     for key in keys:
         try:
             val = tags[key]
-        except (KeyError, TypeError):
+        except (KeyError, TypeError, ValueError):
+            # mutagen's VorbisComments raises bare ValueError on missing keys
             continue
         if isinstance(val, list):
             val = val[0] if val else None

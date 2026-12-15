@@ -47,9 +47,12 @@ object UiState {
 }
 
 object PlayerHolder {
-    var svc: PlaybackService? = null
+    // Snapshot-state: сервис и очередь меняются асинхронно (bindService, playQueue),
+    // обычный var не триггерит перерисовку Compose — мини-плеер не появлялся.
+    var svc: PlaybackService? by mutableStateOf(null)
+    var queueEmpty by mutableStateOf(true)
 
-    fun hasQueue(): Boolean = svc?.hasQueue() == true
+    fun hasQueue(): Boolean = !queueEmpty && svc?.hasQueue() == true
 
     fun playQueue(tracks: List<Track>, index: Int) {
         val s = svc
