@@ -3,9 +3,7 @@ package com.asphaltwhale.homestream.player
 import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
-import android.os.Binder
 import android.os.Handler
-import android.os.IBinder
 import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.MediaItem
@@ -100,10 +98,6 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    inner class LocalBinder : Binder() {
-        fun getService(): PlaybackService = this@PlaybackService
-    }
-
     override fun onCreate() {
         super.onCreate()
         PlayerHolder.svc = this
@@ -133,10 +127,9 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession = session!!
 
-    override fun onBind(intent: Intent): IBinder {
-        super.onBind(intent)
-        return LocalBinder()
-    }
+    // onBind не переопределяем: у MediaSessionService он занят (стаб-биндер сессии),
+    // а инстанс сервиса и так публикуется в PlayerHolder.svc из onCreate —
+    // Activity держит сервис через bindService(BIND_AUTO_CREATE) без каста биндера.
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val p = exo
@@ -292,7 +285,7 @@ class PlaybackService : MediaSessionService() {
         val wasPlaying = p.playWhenReady
         val idx = p.currentMediaItemIndex
         skipResumeOnce = true
-        p.setMediaItem(mediaItemFor(t), idx)
+        p.replaceMediaItem(idx, mediaItemFor(t))
         p.prepare()
         p.seekTo(pos)
         if (wasPlaying) p.play()

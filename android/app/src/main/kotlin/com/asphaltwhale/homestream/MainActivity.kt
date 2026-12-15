@@ -45,10 +45,13 @@ import androidx.core.content.ContextCompat
 import androidx.activity.compose.BackHandler
 import com.asphaltwhale.homestream.net.Prefs
 import com.asphaltwhale.homestream.player.PlaybackService
+import com.asphaltwhale.homestream.ui.AlbumScreen
+import com.asphaltwhale.homestream.ui.ArtistScreen
 import com.asphaltwhale.homestream.ui.HomeScreen
 import com.asphaltwhale.homestream.ui.LoginScreen
 import com.asphaltwhale.homestream.ui.MiniPlayerBar
 import com.asphaltwhale.homestream.ui.NowPlayingSheet
+import com.asphaltwhale.homestream.ui.PlaylistScreen
 import com.asphaltwhale.homestream.ui.PlayerHolder
 import com.asphaltwhale.homestream.ui.Screen
 import com.asphaltwhale.homestream.ui.Session
@@ -62,7 +65,8 @@ class MainActivity : ComponentActivity() {
 
     private val conn = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, svc: IBinder?) {
-            PlayerHolder.svc = (svc as PlaybackService.LocalBinder).getService()
+            // Инстанс сервиса уже опубликован в PlaybackService.onCreate (PlayerHolder.svc = this);
+            // у MediaSessionService onBind занят стаб-биндером, кастить нечего.
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {

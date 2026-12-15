@@ -143,8 +143,9 @@ object Api {
         if (!search.isNullOrBlank()) qs.append("&search=").append(URLEncoder.encode(search, "UTF-8"))
         val res = requestJson("GET", qs.toString())
         val arr = res.optJSONArray("items") ?: return Pair(0, emptyList())
-        val list = (0 until arr.length()).map {
-            Artist(it.optInt("id", 0), it.optString("name", ""))
+        val list = (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            Artist(o.optInt("id", 0), o.optString("name", ""))
         }
         return Pair(res.optInt("total", list.size), list)
     }
@@ -161,8 +162,9 @@ object Api {
     fun playlists(): List<PlaylistSummary> {
         val res = requestJson("GET", "/api/playlists")
         val arr = res.optJSONArray("items") ?: return emptyList()
-        return (0 until arr.length()).map {
-            PlaylistSummary(it.optInt("id", 0), it.optString("name", ""), it.optInt("track_count", 0))
+        return (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            PlaylistSummary(o.optInt("id", 0), o.optString("name", ""), o.optInt("track_count", 0))
         }
     }
 
