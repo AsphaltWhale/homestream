@@ -80,6 +80,8 @@ cd desktop
 npm install       # @tauri-apps/cli
 npm run dev       # dev-окно (Rust-сторона пересобирается при изменениях)
 npm run build     # NSIS-установщик: desktop/src-tauri/target/release/bundle/nsis/
+# или bash desktop/build-installer.sh — то же, но в один джоб (CARGO_BUILD_JOBS=1):
+# безопасно при нехватке памяти (иначе параллельная компиляция может упасть с LNK1102)
 ```
 Windows: нужен WebView2 (в Win10/11 обычно уже есть; установщик скачает bootstrapper). Rust: stable + MSVC (Windows) / webkit2gtk (Linux) / Xcode CLT (macOS).
 
