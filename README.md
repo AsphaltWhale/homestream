@@ -10,9 +10,24 @@
 
 ## Статус
 ✅ M3 (web-плеер v1) готов — Svelte SPA: треки/альбомы/исполнители/плейлисты, поиск, очередь, плеер с выбором качества (lossless / HLS 96–320), обложки, продолжение с места остановки, управление плейлистами, загрузка треков. Собранная SPA раздаётся самим сервером.
-✅ M2 (стриминг): lossless-оригинал с Range-запросами, HLS-лестница 96/160/320 kbps с ленивым транскодом ffmpeg и LRU-кэшем на диске, обложки из встроенных тегов/сайдкаров, JWT также через `?token=*** для `<audio>`/hls.js.
+✅ M2 (стриминг): lossless-оригинал с Range-запросами, HLS-лестница 96/160/320 kbps с ленивым транскодом ffmpeg и LRU-кэшем на диске, обложки из встроенных тегов/сайдкаров, JWT также передаётся query-параметром `token` для <audio>/hls.js.
 ✅ M1 (server core): скан библиотеки, SQLite, REST API, JWT-auth, роли, личные плейлисты, загрузка музыки админом.
+✅ M3.1 (полировка веб-плеера): персистентность очереди между перезагрузками страницы, горячие клавиши + Media Session API, адаптивная вёрстка ≤760px, автопродление JWT.
 См. вехи в [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §5 и [docs/TZ-draft.md](docs/TZ-draft.md).
+
+## Скриншоты
+
+**Треки — десктоп** (список, сайдбар, плеер-бар с воспроизведением)
+![Треки — десктоп](docs/screenshots/01-tracks-desktop.png)
+
+**Альбомы — десктоп** (сетка альбомов с обложками)
+![Альбомы — десктоп](docs/screenshots/02-albums-desktop.png)
+
+**Страница альбома** (треклист альбома, кнопка «Играть альбом»)
+![Страница альбома](docs/screenshots/04-album-page.png)
+
+**Мобильная вёрстка ≤760px** (сайдбар-иконки, компактный плеер)
+![Мобильная вёрстка](docs/screenshots/03-mobile.png)
 
 ## Стек
 - Backend: **Python 3.12, FastAPI + SQLAlchemy 2.0 + SQLite** (aiosqlite для async-доступа нет — синхронные сессии в threadpool), FFmpeg (для M2: HLS/транскод)
@@ -26,14 +41,14 @@
 cd server
 python -m venv .venv && .venv/bin/pip install -r requirements.txt
 export HS_MUSIC_DIR=/path/to/music HS_DATA_DIR=./data
-export HS_ADMIN_USER=admin HS_ADMIN_PASSWORD=*** secret>
+export HS_ADMIN_USER=admin HS_ADMIN_PASSWORD=<secret>
 .venv/bin/python -m uvicorn app.main:app --port 8000
 ```
 CLI: `python -m app.cli init-db | create-user USER PASS [--role user|admin] | rescan`
 
 ## Запуск через Docker
 ```bash
-HS_MUSIC_DIR=/path/to/music HS_ADMIN_PASSWORD=*** docker compose up -d
+HS_MUSIC_DIR=/path/to/music HS_ADMIN_PASSWORD=<password> docker compose up -d
 ```
 Тома: `music/` (коллекция), `data/` (SQLite, кэш HLS, обложки). Env: `HS_MUSIC_DIR`, `HS_DATA_DIR`, `HS_SECRET_KEY`, `HS_ADMIN_USER`, `HS_ADMIN_PASSWORD` (см. [.env.example](.env.example)).
 
@@ -50,15 +65,9 @@ npm run build   # сборка в web/dist — сервер раздаёт её 
 # либо dev-режим с hot-reload (Vite на :5173, /api проксируется на :8000):
 npm run dev
 ```
-SPA использует hash-роутинг (`#/tracks`, `#/album/:id`, `#/playlist/:id`, …) и работает под mount-ом StaticFiles без server-side fallback. JWT хранится в localStorage и подставляется в `<audio>`/hls.js через `?token=***
+SPA использует hash-роутинг (`#/tracks`, `#/album/:id`, `#/playlist/:id`, …) и работает под mount-ом StaticFiles без server-side fallback. JWT хранится в localStorage и подставляется в запросы <audio>/hls.js query-параметром `token`.
 
 ## TO DO
-### M3.1 — полировка веб-плеера (не блокирует M4)
-- [x] Персистентность очереди между перезагрузками страницы (queue/order/position/mode/volume в localStorage, восстановление в paused-состоянии)
-- [x] Горячие клавиши + Media Session API (Space, ←/→ ±5s, Ctrl+←/→ треки, ↑/↓ громкость, M; медиа-клавиши и экран блокировки)
-- [x] Адаптивная вёрстка плеера под узкие экраны (≤760px: сайдбар-иконки, компактный плеер)
-- [x] Автопродление JWT в SPA (проактивный refresh через /api/auth/refresh до истечения + по visibilitychange)
-
 ### M4 — Tauri desktop
 - [ ] Tauri v2: обёртка над собранной SPA (Windows/macOS/Linux)
 - [ ] Системный трей, автозапуск, глобальные хоткеи
