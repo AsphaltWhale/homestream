@@ -12,7 +12,7 @@ let pendingSeek = null;
 
 const posKey = (id) => `hs_pos_${id}`;
 // M3.1: the whole playback context survives page reloads
-const PERSIST_KEY = '***';
+const PERSIST_KEY = 'hs_player';
 const PERSIST_MAX_QUEUE = 2000;
 const PERSIST_FIELDS = ['queue', 'order', 'pos', 'mode', 'repeat', 'shuffle', 'volume'];
 

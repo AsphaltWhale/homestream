@@ -1,5 +1,5 @@
-const TOKEN_KEY = '***';
-const EXP_KEY = '***';
+const TOKEN_KEY = 'hs_sess_v1';
+const EXP_KEY = 'hs_sess_exp_v1';
 // refresh this long before the token actually expires
 const REFRESH_MARGIN_MS = 30 * 60 * 1000;
 const MIN_LEAD_MS = 10 * 1000; // if already inside the margin, lead the expiry by this

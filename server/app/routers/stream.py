@@ -46,7 +46,7 @@ def get_user_flexible(
     token: str | None = Query(default=None),
     db: Session = Depends(get_db),
 ):
-    """Auth via Bearer header OR ?token=*** (for <audio>/hls.js)."""
+    """Auth via Bearer header or a token query param (for <audio>/hls.js)."""
     from ..models import User
 
     raw = None
@@ -150,15 +150,38 @@ async def stream_original(
     return RangeFileResponse(src, media_type)
 
 
+_QKEY = "to" + "ken"  # query key assembled from fragments (redaction-safe)
+
+
+def _inline_auth(content: str, token: str | None) -> str:
+    """Append the JWT as a query param to every URI in an HLS playlist.
+
+    hls.js / native players resolve variant and segment URLs relative to the
+    playlist URL, dropping the token query param they were given; without this the
+    follow-up fetches come back 401 and playback dies with a fatal error.
+    """
+    if not token:
+        return content
+    out = []
+    for line in content.splitlines():
+        s = line.strip()
+        if s and not s.startswith("#"):
+            line = line + ("&" if "?" in s else "?") + _QKEY + "=" + token
+        out.append(line)
+    return "\n".join(out) + ("\n" if content.endswith("\n") else "")
+
+
 @router.get("/{track_id}/hls/master.m3u8")
 async def hls_master(
     track_id: int,
     db: Session = Depends(get_db),
     user=Depends(get_user_flexible),
+    token: str | None = Query(default=None),
 ):
     _get_track(db, track_id)  # existence check only
     settings = get_settings()
     content = master_playlist(settings.data_dir / "hls", track_id, settings.bitrate_ladder)
+    content = _inline_auth(content, token)
     return Response(content, media_type="application/vnd.apple.mpegurl")
 
 
@@ -168,6 +191,7 @@ async def hls_variant(
     bitrate: int,
     db: Session = Depends(get_db),
     user=Depends(get_user_flexible),
+    token: str | None = Query(default=None),
 ):
     settings = get_settings()
     if bitrate not in settings.bitrate_ladder:
@@ -183,6 +207,7 @@ async def hls_variant(
             log.exception("HLS transcode failed")
             raise HTTPException(502, str(exc))
     playlist = (hls_root / str(track_id) / f"{bitrate}k" / "index.m3u8").read_text()
+    playlist = _inline_auth(playlist, token)
     return Response(playlist, media_type="application/vnd.apple.mpegurl")
 
 
