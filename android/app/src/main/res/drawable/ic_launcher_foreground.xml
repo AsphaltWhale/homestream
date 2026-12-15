@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- equalizer bars -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M31,76 L31,47 Q31,43 35,43 L38,43 Q42,43 42,47 L42,76 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M49,76 L49,31 Q49,27 53,27 L56,27 Q60,27 60,31 L60,76 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M67,76 L67,53 Q67,49 71,49 L74,49 Q78,49 78,53 L78,76 Z" />
+</vector>
