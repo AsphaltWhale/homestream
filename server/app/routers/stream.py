@@ -25,6 +25,7 @@ from ..db import get_db
 from ..deps import get_current_user
 from ..hls import ensure_variant, master_playlist, variant_ready
 from ..models import Track
+from ..plays import client_label, record_play
 
 log = logging.getLogger("homestream.stream")
 router = APIRouter(prefix="/api/stream", tags=["stream"])
@@ -141,11 +142,13 @@ class RangeFileResponse(Response):
 @router.get("/{track_id}/original")
 async def stream_original(
     track_id: int,
+    request: Request,
     db: Session = Depends(get_db),
     user=Depends(get_user_flexible),
 ):
     t = _get_track(db, track_id)
     src = _resolve_source(t)
+    record_play(db, user, t.id, "original", client_label(request.headers.get("user-agent")))
     media_type = MEDIA_BY_EXT.get(src.suffix.lower()) or "application/octet-stream"
     return RangeFileResponse(src, media_type)
 
@@ -174,11 +177,13 @@ def _inline_auth(content: str, token: str | None) -> str:
 @router.get("/{track_id}/hls/master.m3u8")
 async def hls_master(
     track_id: int,
+    request: Request,
     db: Session = Depends(get_db),
     user=Depends(get_user_flexible),
     token: str | None = Query(default=None),
 ):
-    _get_track(db, track_id)  # existence check only
+    t = _get_track(db, track_id)  # existence check
+    record_play(db, user, t.id, "hls", client_label(request.headers.get("user-agent")))
     settings = get_settings()
     content = master_playlist(settings.data_dir / "hls", track_id, settings.bitrate_ladder)
     content = _inline_auth(content, token)

@@ -9,6 +9,7 @@
     { to: '/albums', label: 'Альбомы', icon: '💿' },
     { to: '/artists', label: 'Исполнители', icon: '🎤' },
     { to: '/playlists', label: 'Плейлисты', icon: '☰' },
+    { to: '/stats', label: 'Статистика', icon: '📊' },
   ];
 
   const first = $derived($route.parts[0] || 'tracks');

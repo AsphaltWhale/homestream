@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     hls_bitrates: str = "96,160,320"  # kbps AAC ladder
     hls_segment_s: int = 4
     hls_cache_gb: int = 20
+    # M6: listening stats — ignore repeat requests of the same track
+    # within this window (seek/buffer re-requests shouldn't count as plays)
+    play_dedup_s: int = 600
 
     @property
     def bitrate_ladder(self) -> list[int]:

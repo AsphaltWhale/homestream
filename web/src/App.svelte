@@ -13,6 +13,7 @@
   import AlbumView from './components/AlbumView.svelte';
   import ArtistsView from './components/ArtistsView.svelte';
   import ArtistView from './components/ArtistView.svelte';
+  import StatsView from './components/StatsView.svelte';
   import PlaylistsView from './components/PlaylistsView.svelte';
   import PlaylistView from './components/PlaylistView.svelte';
 
@@ -80,6 +81,8 @@
           <PlaylistsView />
         {:else if section === 'playlist'}
           <PlaylistView {id} />
+        {:else if section === 'stats'}
+          <StatsView />
         {:else}
           <TracksView />
         {/if}

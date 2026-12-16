@@ -110,3 +110,23 @@ class PlaylistItem(Base):
 
     playlist: Mapped[Playlist] = relationship(back_populates="items")
     track: Mapped[Track] = relationship()
+
+
+class PlayHistory(Base):
+    """M6 listening stats: one row per recorded play.
+
+    played_at is stored as NAIVE UTC (the SQLite dialect reads datetimes
+    back naive), so queries must compare against naive-UTC values too.
+    """
+
+    __tablename__ = "play_history"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    track_id: Mapped[int] = mapped_column(
+        ForeignKey("tracks.id", ondelete="CASCADE"), index=True
+    )
+    played_at: Mapped[datetime] = mapped_column(index=True)
+    source: Mapped[str] = mapped_column(String(16), default="original")  # original | hls
+    client: Mapped[str] = mapped_column(String(16), default="web")  # web | android | other
