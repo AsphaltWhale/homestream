@@ -1,5 +1,8 @@
 # Homestream
 
+[![CI](https://github.com/AsphaltWhale/homestream/actions/workflows/ci.yml/badge.svg)](https://github.com/AsphaltWhale/homestream/actions/workflows/ci.yml)
+[![Release v0.1.0](https://img.shields.io/badge/release-v0.1.0-blue)](https://github.com/AsphaltWhale/homestream/releases/tag/v0.1.0)
+
 Личный стриминговый сервис «как Spotify», но из своей коллекции аудиофайлов.
 
 ## Концепция
