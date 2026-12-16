@@ -32,6 +32,24 @@ def cmd_create_user(args):
         db.close()
 
 
+def cmd_reset_password(args):
+    """Reset a user's password offline (lost-password recovery)."""
+    init_db()
+    db = SessionLocal()
+    try:
+        from sqlalchemy import select
+
+        user = db.scalar(select(User).where(User.username == args.username))
+        if user is None:
+            print(f"User '{args.username}' does not exist — use create-user first.", file=sys.stderr)
+            sys.exit(1)
+        user.password_hash = hash_password(args.password)
+        db.commit()
+        print(f"Password reset for user '{args.username}'.")
+    finally:
+        db.close()
+
+
 def cmd_rescan(_args):
     settings = get_settings()
     stats = full_scan_threadsafe(settings.music_dir)
@@ -49,10 +67,15 @@ def main(argv=None):
     p_user.add_argument("password")
     p_user.add_argument("--role", choices=["admin", "user"], default="user")
 
+    p_reset = sub.add_parser("reset-password", help="Reset a user's password (recovery)")
+    p_reset.add_argument("username")
+    p_reset.add_argument("password")
+
     sub.add_parser("rescan", help="Full library rescan")
 
     args = parser.parse_args(argv)
-    {"init-db": cmd_init_db, "create-user": cmd_create_user, "rescan": cmd_rescan}[args.command](args)
+    {"init-db": cmd_init_db, "create-user": cmd_create_user,
+     "reset-password": cmd_reset_password, "rescan": cmd_rescan}[args.command](args)
 
 
 if __name__ == "__main__":
