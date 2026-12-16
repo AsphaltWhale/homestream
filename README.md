@@ -5,6 +5,13 @@
 
 Личный стриминговый сервис «как Spotify», но из своей коллекции аудиофайлов.
 
+## Готовые сборки (v0.1.0)
+- 🐳 **Сервер (Docker):** `docker pull ghcr.io/asphaltwhale/homestream-server:v0.1.0` — или tar.gz-архив в релизе
+- 🪟 **Windows:** `Homestream_0.1.0_x64-setup.exe` (NSIS, x64)
+- 📱 **Android:** `homestream-v0.1.0-android-debug.apk` (minSdk 26, debug-подпись)
+
+Все артефакты: [релиз v0.1.0](https://github.com/AsphaltWhale/homestream/releases/tag/v0.1.0)
+
 ## Концепция
 - Сервер сканирует заданную папку с музыкой, строит библиотеку (метаданные, обложки).
 - Мультипользовательский: общая библиотека, личные плейлисты.
