@@ -53,6 +53,15 @@ export HS_ADMIN_USER=admin HS_ADMIN_PASSWORD=<secret>
 CLI: `python -m app.cli init-db | create-user USER PASS [--role user|admin] | rescan`
 
 ## Запуск через Docker
+Готовый образ (собирается CI по тегу, лежит также архивом в [релизах](https://github.com/AsphaltWhale/homestream/releases)):
+```bash
+docker pull ghcr.io/asphaltwhale/homestream-server:v0.1.0
+docker run -d --name homestream -p 8000:8000 \
+  -v /path/to/music:/music -v /path/to/data:/data \
+  -e HS_ADMIN_PASSWORD=<password> \
+  ghcr.io/asphaltwhale/homestream-server:v0.1.0
+```
+Или из исходников через compose:
 ```bash
 HS_MUSIC_DIR=/path/to/music HS_ADMIN_PASSWORD=<password> docker compose up -d
 ```
