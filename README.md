@@ -57,7 +57,7 @@ export HS_MUSIC_DIR=/path/to/music HS_DATA_DIR=./data
 export HS_ADMIN_USER=admin HS_ADMIN_PASSWORD=<secret>
 .venv/bin/python -m uvicorn app.main:app --port 8000
 ```
-CLI: `python -m app.cli init-db | create-user USER PASS [--role user|admin] | rescan`
+CLI: `python -m app.cli init-db | create-user USER PASS [--role user|admin] | reset-password USER PASS | rescan`
 
 ## Запуск через Docker
 Готовый образ (собирается CI по тегу, лежит также архивом в [релизах](https://github.com/AsphaltWhale/homestream/releases)):
@@ -73,6 +73,23 @@ docker run -d --name homestream -p 8000:8000 \
 HS_MUSIC_DIR=/path/to/music HS_ADMIN_PASSWORD=<password> docker compose up -d
 ```
 Тома: `music/` (коллекция), `data/` (SQLite, кэш HLS, обложки). Env: `HS_MUSIC_DIR`, `HS_DATA_DIR`, `HS_SECRET_KEY`, `HS_ADMIN_USER`, `HS_ADMIN_PASSWORD` (см. [.env.example](.env.example)).
+
+## Windows-сервер (установщик)
+
+NSIS-установщик (`windows/installer.nsi`) ставит сервер как службу Windows — без Python и ручной настройки:
+
+- мастер спрашивает папку с музыкой (с валидацией пути) и логин/пароль администратора;
+- конфиг и данные живут в `%ProgramData%\Homestream` — служба под LocalSystem не видит `%LOCALAPPDATA%`, а конфиг переживает обновления;
+- служба `HomestreamServer` (обёртка WinSW) + трей-иконка: статус службы, открытие веб-UI, перезапуск, остановка;
+- восстановление пароля: `HomestreamServer.exe reset-password <user> <password>`;
+- тихая установка `/S` намеренно не поддерживается: без UI нельзя передать папку музыки, установщик прерывается (страхующий guard в секции).
+
+Сборка из исходников (одной командой):
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File windows\build.ps1
+```
+Конвейер: тесты → сборка SPA → PyInstaller exe → укладка dist (иконка, web, WinSW, ffmpeg) → NSIS-установщик → `build\homestream-server-<версия>-x64-setup.exe`.
+Требования: `server\.venv` с зависимостями + pyinstaller, node/npm, NSIS 3.x; WinSW и ffmpeg скачиваются один раз и кэшируются в `%TEMP%`.
 
 ## Тесты
 ```bash
