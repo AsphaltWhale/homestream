@@ -3,15 +3,17 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
 
 from .config import get_settings
-from .db import SessionLocal, init_db
+from .db import SessionLocal, get_db, init_db
 from .models import User
 from .routers import admin, auth, library, playlists, stats, stream, upload
 from .security import hash_password
@@ -99,13 +101,25 @@ app.include_router(stats.router)
 
 
 @app.get("/api/health")
-def health():
-    return {"status": "ok", "version": app.version}
+def health(db: Session = Depends(get_db)):
+    # setup_needed: the database has no user accounts at all — the SPA login
+    # page shows a hint and the Windows tray guides first-run recovery.
+    from sqlalchemy import func, select
+
+    from .models import User
+
+    users = db.scalar(select(func.count(User.id))) or 0
+    return {"status": "ok", "version": app.version, "setup_needed": users == 0}
 
 
 # Serve the built web player (web/dist) if it exists, so the whole product
 # runs from a single process. API routes are registered first and win.
-_WEB_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
+# Frozen (PyInstaller) builds keep web/dist next to the executable; in the
+# source tree it sits two levels up from app/main.py.
+if getattr(sys, "frozen", False):
+    _WEB_DIST = Path(sys.executable).resolve().parent / "web" / "dist"
+else:
+    _WEB_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
 if _WEB_DIST.is_dir():
     from fastapi.staticfiles import StaticFiles
 
