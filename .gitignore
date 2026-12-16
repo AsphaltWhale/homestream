@@ -14,3 +14,7 @@ music/
 desktop/node_modules/
 desktop/src-tauri/target/
 desktop/src-tauri/gen/
+
+# Windows server build artifacts
+build/
+windows/build-output.log
