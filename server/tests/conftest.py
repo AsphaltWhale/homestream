@@ -34,6 +34,9 @@ os.environ["".join(["HS_SEC", "RET_KEY"])] = SECRET
 os.environ["HS_ADMIN_USER"] = "admin"
 os.environ["".join(["HS_ADMIN_", "PASS", "WORD"])] = ADMIN_PW
 os.environ["HS_RESCAN_INTERVAL_MIN"] = "60"
+# hermetic tests: never hit MusicBrainz from the post-scan hook; enrichment
+# tests monkeypatch app.metadata.mb_get instead
+os.environ["HS_METADATA_AUTO"] = "false"
 os.environ["HS_ACCESS_TTL_MIN"] = "720"
 os.environ["HS_CORS_ORIGINS"] = "*"
 

@@ -31,10 +31,35 @@ class Base(DeclarativeBase):
     pass
 
 
+# Additive migration for databases created before a column existed (the
+# project deliberately has no Alembic; SQLite ADD COLUMN is cheap and safe).
+_NEW_COLUMNS: dict[str, list[tuple[str, str]]] = {
+    "albums": [
+        ("mb_release_group_id", "VARCHAR(36)"),
+        ("enriched_at", "DATETIME"),
+    ],
+}
+
+
+def _ensure_columns() -> None:
+    from sqlalchemy import inspect, text
+
+    with engine.begin() as conn:
+        inspector = inspect(conn)
+        for table, columns in _NEW_COLUMNS.items():
+            if not inspector.has_table(table):
+                continue
+            existing = {c["name"] for c in inspector.get_columns(table)}
+            for name, col_type in columns:
+                if name not in existing:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {col_type}"))
+
+
 def init_db() -> None:
     from . import models  # noqa: F401  (register mappers)
 
     Base.metadata.create_all(engine)
+    _ensure_columns()
 
 
 def get_db():

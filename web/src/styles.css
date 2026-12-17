@@ -585,3 +585,86 @@ input[type='range']:hover::-webkit-slider-thumb { background: var(--accent); }
   .history-row .badge[title='Источник стрима'] { display: none; }
   .top-row .tr-meta { display: none; }
 }
+
+/* --- metadata identify modal (AlbumView) --- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+  padding: 16px;
+}
+
+.modal {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  width: min(560px, 100%);
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.modal-head h2 { margin: 0; font-size: 17px; }
+
+.modal-hint { font-size: 12.5px; margin: 4px 0 0; }
+
+.cand-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cand-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+}
+
+.cand-btn:hover:not(:disabled) { border-color: var(--accent-dim); background: #2a2a30; }
+.cand-btn:disabled { opacity: 0.5; cursor: default; }
+.cand-btn.applying { border-color: var(--accent); }
+
+.cand-title {
+  font-weight: 600;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cand-artist {
+  color: var(--muted);
+  font-size: 12.5px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cand-score { flex: none; font-size: 12.5px; color: var(--accent); }
+.cand-busy { font-size: 12.5px; padding: 2px 4px; }

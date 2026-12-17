@@ -44,6 +44,14 @@ class PlaylistItemCreate(BaseModel):
     position: int | None = None
 
 
+class ApplyMetadataRequest(BaseModel):
+    """A MusicBrainz release-group candidate chosen in the UI (or auto-run)."""
+
+    mb_release_group_id: str = Field(min_length=16, max_length=64, pattern=r"^[0-9a-fA-F-]+$")
+    title: str | None = Field(default=None, max_length=500)
+    artist: str | None = Field(default=None, max_length=500)
+
+
 def sanitize_filename(name: str) -> str:
     """Keep only safe characters; prevent path traversal."""
     name = name.replace("\\", "/").rsplit("/", 1)[-1]

@@ -6,8 +6,9 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..deps import get_current_user
+from ..deps import get_current_user, require_admin
 from ..models import Album, Artist, Track
+from ..schemas import ApplyMetadataRequest
 
 router = APIRouter(prefix="/api/library", tags=["library"])
 
@@ -140,6 +141,7 @@ def album_detail(album_id: int, db: Session = Depends(get_db), _=Depends(get_cur
         "title": album.title,
         "year": album.year,
         "artist": album.artist.name if album.artist else None,
+        "mb_release_group_id": album.mb_release_group_id,
         "tracks": [_track_dict(t) for t in tracks],
     }
 
@@ -188,3 +190,91 @@ def track_detail(track_id: int, db: Session = Depends(get_db), _=Depends(get_cur
     if t is None:
         raise HTTPException(404, "Track not found")
     return _track_dict(t)
+
+
+# --- Metadata enrichment (MusicBrainz) — admin-only ---
+
+
+@router.get("/metadata/status")
+def metadata_status(_=Depends(require_admin)):
+    """Progress of the background enrichment pass (metastate snapshot)."""
+    from .. import metastate
+
+    return metastate.snapshot()
+
+
+@router.post("/metadata/run")
+def metadata_run(_=Depends(require_admin)):
+    """Start the enrichment pass now over albums not processed yet."""
+    from ..metadata import start_enrichment_thread
+
+    if not start_enrichment_thread():
+        raise HTTPException(409, "Enrichment already running")
+    return {"started": True}
+
+
+@router.post("/albums/{album_id}/identify")
+def album_identify(album_id: int, db: Session = Depends(get_db), _=Depends(require_admin)):
+    """Search MusicBrainz for release-group candidates for an album.
+
+    Read-only: nothing changes until apply-metadata is called with a choice.
+    """
+    from ..metadata import MetadataError, search_release_groups
+
+    album = db.get(Album, album_id)
+    if album is None:
+        raise HTTPException(404, "Album not found")
+    try:
+        candidates = search_release_groups(
+            album.artist.name if album.artist else None, album.title
+        )
+    except MetadataError as exc:
+        raise HTTPException(502, f"MusicBrainz lookup failed: {exc}") from exc
+    return {
+        "album_id": album.id,
+        "current": {
+            "title": album.title,
+            "artist": album.artist.name if album.artist else None,
+            "year": album.year,
+        },
+        "candidates": candidates,
+    }
+
+
+@router.post("/albums/{album_id}/apply-metadata")
+def album_apply_metadata(
+    album_id: int,
+    body: ApplyMetadataRequest,
+    db: Session = Depends(get_db),
+    _=Depends(require_admin),
+):
+    """Apply a chosen MusicBrainz release-group: rewrite album/track names,
+    numbers and year in the DB (audio files are untouched)."""
+    from ..metadata import MetadataError, apply_release_group
+
+    album = db.get(Album, album_id)
+    if album is None:
+        raise HTTPException(404, "Album not found")
+    try:
+        result = apply_release_group(db, album_id, {
+            "id": body.mb_release_group_id,
+            "title": body.title,
+            "artist": body.artist,
+        })
+    except MetadataError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    db.refresh(album)
+    tracks = db.scalars(
+        select(Track).where(Track.album_id == album_id)
+        .order_by(Track.disc_no.asc().nulls_last(), Track.track_no.asc().nulls_last())
+    ).all()
+    return {
+        **result,
+        "album": {
+            "id": album.id,
+            "title": album.title,
+            "year": album.year,
+            "artist": album.artist.name if album.artist else None,
+            "tracks": [_track_dict(t) for t in tracks],
+        },
+    }

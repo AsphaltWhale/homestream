@@ -9,6 +9,7 @@ from mutagen import File as MutagenFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .config import get_settings
 from .models import Album, Artist, Track
 
 log = logging.getLogger("homestream.scanner")
@@ -229,4 +230,11 @@ def full_scan_threadsafe(root: Path) -> dict:
     finally:
         db.close()
     scanstate.mark_finish(stats)
+
+    # Metadata enrichment (MusicBrainz): tidy track/album names after the scan.
+    # Background and rate-limited; disable with HS_METADATA_AUTO=0.
+    if get_settings().metadata_auto:
+        from .metadata import start_enrichment_thread
+
+        start_enrichment_thread()
     return stats

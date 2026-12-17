@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     # M6: listening stats — ignore repeat requests of the same track
     # within this window (seek/buffer re-requests shouldn't count as plays)
     play_dedup_s: int = 600
+    # M7+: metadata enrichment (MusicBrainz) — tidy track/album names after a
+    # scan. Auto-pass runs in the background at ~1 request/second;
+    # HS_METADATA_AUTO=0 disables it, HS_METADATA_BASE_URL allows a mirror.
+    metadata_auto: bool = True
+    metadata_base_url: str = "https://musicbrainz.org/ws/2"
 
     @property
     def bitrate_ladder(self) -> list[int]:
