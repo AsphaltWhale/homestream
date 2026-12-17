@@ -80,7 +80,7 @@ async def lifespan(app: FastAPI):
     task.cancel()
 
 
-app = FastAPI(title="Homestream", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="Homestream", version="0.2.1", lifespan=lifespan)
 
 _settings = get_settings()
 app.add_middleware(

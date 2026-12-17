@@ -37,7 +37,7 @@ from .scanner import _get_or_create_artist
 log = logging.getLogger("homestream.metadata")
 
 USER_AGENT = (
-    "Homestream/0.2.0 (self-hosted music server; "
+    "Homestream/0.2.1 (self-hosted music server; "
     "https://github.com/AsphaltWhale/homestream)"
 )
 MIN_REQUEST_INTERVAL_S = 1.1   # MB limit: 1 request/second
