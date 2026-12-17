@@ -4,7 +4,8 @@
 #
 # Steps:  0. tests            1. SPA build (web\ -> web\dist)
 #         2. PyInstaller exe  3. dist assembly (icon, web, WinSW, ffmpeg)
-#         4. NSIS installer   -> build\homestream-server-0.2.0-x64-setup.exe
+#         4. NSIS installer   -> build\homestream-server-<VERSION>-x64-setup.exe
+#         (VERSION is read from installer.nsi — the single source of truth)
 #
 # Prerequisites (once per machine):
 #   - server\.venv with project deps + pyinstaller
@@ -96,6 +97,11 @@ if (-not (Test-Path $ffmpeg)) {
 
 # 4. NSIS installer -------------------------------------------------------------
 Write-Host "== NSIS =="
+# Version comes from installer.nsi (!define VERSION "...") so the setup filename,
+# the registry DisplayVersion and this script never drift apart.
+$nsi = Get-Content (Join-Path $PSScriptRoot "installer.nsi") -Raw
+if ($nsi -match '!define\s+VERSION\s+"([^"]+)"') { $Version = $Matches[1] }
+else { throw "VERSION not defined in installer.nsi" }
 $makensis = @(
     "${env:ProgramFiles(x86)}\NSIS\makensis.exe",
     "${env:ProgramFiles}\NSIS\makensis.exe"
@@ -106,7 +112,7 @@ Push-Location $PSScriptRoot
 if ($LASTEXITCODE -ne 0) { Pop-Location; throw "makensis failed" }
 Pop-Location
 
-$setup = Join-Path $Build "homestream-server-0.2.0-x64-setup.exe"
+$setup = Join-Path $Build "homestream-server-$Version-x64-setup.exe"
 Write-Host ""
 Write-Host "OK -> $setup"
 Write-Host ("     size: {0:N1} MB" -f ((Get-Item $setup).Length / 1MB))

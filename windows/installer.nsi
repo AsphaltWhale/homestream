@@ -16,8 +16,9 @@ Unicode true
 !include "StrFunc.nsh"
 ${StrRep}
 
-Name "Homestream Server 0.2.0"
-OutFile "..\build\homestream-server-0.2.0-x64-setup.exe"
+!define VERSION "0.2.1"
+Name "Homestream Server ${VERSION}"
+OutFile "..\build\homestream-server-${VERSION}-x64-setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Homestream"
 RequestExecutionLevel admin ; service registration needs elevation (one UAC prompt)
 
@@ -137,6 +138,8 @@ Section "Homestream Server" SecMain
   ; Files (server exe + WinSW wrapper + icon)
   SetOutPath "$INSTDIR"
   File /r "..\build\dist\HomestreamServer\*.*"
+  ; ANSI->UTF-8 re-encoder used below (removed again by the uninstaller)
+  File "hs-encode.ps1"
 
   ; ---- stop & remove a previous installation's service (if any) ----
   ExecWait 'net stop ${SERVICE_NAME}'
@@ -188,6 +191,24 @@ Section "Homestream Server" SecMain
   FileWrite $R1 '<?xml version="1.0" encoding="UTF-8"?>$\r$\n<service>$\r$\n  <id>${SERVICE_NAME}</id>$\r$\n  <name>${SERVICE_DISPLAY}</name>$\r$\n  <description>Homestream — домашний медиасервер (HTTP-стриминг музыки).</description>$\r$\n  <executable>$R2\${SERVICE_NAME}.exe</executable>$\r$\n  <arguments>--server</arguments>$\r$\n  <startmode>Automatic</startmode>$\r$\n  <stoptimeout>20 sec</stoptimeout>$\r$\n  <onfailure action="restart" delay="10 sec"/>$\r$\n  <logpath>$R2\logs</logpath>$\r$\n  <log mode="roll"/>$\r$\n</service>$\r$\n'
   FileClose $R1
 
+  ; ---- re-encode config.json + winsw.xml from ANSI to UTF-8 ----
+  ; NSIS FileWrite always writes the system ANSI codepage, but WinSW's XML
+  ; parser and the server's config reader (tray_server.py, UTF-8) need UTF-8.
+  ; With the Russian <description> above (and any Cyrillic in paths/passwords)
+  ; the raw bytes are invalid UTF-8: WinSW refuses to load the config and
+  ; service registration dies with exit -1. The helper re-reads the files the
+  ; way FileWrite wrote them (ANSI codepage) and rewrites them UTF-8 (no BOM).
+  ; powershell.exe = Windows PowerShell 5.1, whose [Text.Encoding]::Default IS
+  ; the ANSI codepage (in PowerShell 7 it is UTF-8 — do not switch to pwsh).
+  ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\hs-encode.ps1" "$PROGRAM_DATA_DIR\Homestream\config.json" "$PROGRAM_DATA_DIR\Homestream\config.json" "$INSTDIR\winsw.xml" "$INSTDIR\winsw.xml"' $0
+  IntCmp $0 0 hsReEncodeOk hsReEncodeErr hsReEncodeErr
+  hsReEncodeOk:
+  Goto hsReEncodeDone
+  hsReEncodeErr:
+  MessageBox MB_OK|MB_ICONEXCLAMATION "Не удалось перекодировать конфигурацию в UTF-8 (код $0). Установка прервана."
+  Abort
+  hsReEncodeDone:
+
   CreateDirectory "$INSTDIR\logs"
   CreateDirectory "$PROGRAM_DATA_DIR\Homestream\data"
 
@@ -213,8 +234,8 @@ Section "Homestream Server" SecMain
   ; ---- uninstaller + registry (64-bit view, machine-wide) ----
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   SetRegView 64
-  WriteRegStr HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\HomestreamServer" "DisplayName" "Homestream Server 0.2.0"
-  WriteRegStr HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\HomestreamServer" "DisplayVersion" "0.2.0"
+  WriteRegStr HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\HomestreamServer" "DisplayName" "Homestream Server ${VERSION}"
+  WriteRegStr HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\HomestreamServer" "DisplayVersion" "${VERSION}"
   WriteRegStr HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\HomestreamServer" "Publisher" "Homestream"
   WriteRegStr HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\HomestreamServer" "InstallLocation" "$INSTDIR"
   WriteRegStr HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\HomestreamServer" "UninstallString" '"$INSTDIR\Uninstall.exe"'
