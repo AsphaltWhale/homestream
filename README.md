@@ -1,16 +1,16 @@
 # Homestream
 
 [![CI](https://github.com/AsphaltWhale/homestream/actions/workflows/ci.yml/badge.svg)](https://github.com/AsphaltWhale/homestream/actions/workflows/ci.yml)
-[![Release v0.1.0](https://img.shields.io/badge/release-v0.1.0-blue)](https://github.com/AsphaltWhale/homestream/releases/tag/v0.1.0)
+[![Release v0.2.0](https://img.shields.io/badge/release-v0.2.0-blue)](https://github.com/AsphaltWhale/homestream/releases/tag/v0.2.0)
 
 Личный стриминговый сервис «как Spotify», но из своей коллекции аудиофайлов.
 
-## Готовые сборки (v0.1.0)
-- 🐳 **Сервер (Docker):** `docker pull ghcr.io/asphaltwhale/homestream-server:v0.1.0` — или tar.gz-архив в релизе
-- 🪟 **Windows:** `Homestream_0.1.0_x64-setup.exe` (NSIS, x64)
+## Готовые сборки (v0.2.0)
+- 🐳 **Сервер (Docker):** `docker pull ghcr.io/asphaltwhale/homestream-server:v0.2.0` — или tar.gz-архив в релизе
+- 🪟 **Windows:** `Homestream_0.2.0_x64-setup.exe` (NSIS, x64)
 - 📱 **Android:** `homestream-v0.1.0-android-debug.apk` (minSdk 26, debug-подпись)
 
-Все артефакты: [релиз v0.1.0](https://github.com/AsphaltWhale/homestream/releases/tag/v0.1.0)
+Все артефакты: [релиз v0.2.0](https://github.com/AsphaltWhale/homestream/releases/tag/v0.2.0)
 
 ## Концепция
 - Сервер сканирует заданную папку с музыкой, строит библиотеку (метаданные, обложки).
@@ -62,11 +62,11 @@ CLI: `python -m app.cli init-db | create-user USER PASS [--role user|admin] | re
 ## Запуск через Docker
 Готовый образ (собирается CI по тегу, лежит также архивом в [релизах](https://github.com/AsphaltWhale/homestream/releases)):
 ```bash
-docker pull ghcr.io/asphaltwhale/homestream-server:v0.1.0
+docker pull ghcr.io/asphaltwhale/homestream-server:v0.2.0
 docker run -d --name homestream -p 8000:8000 \
   -v /path/to/music:/music -v /path/to/data:/data \
   -e HS_ADMIN_PASSWORD=<password> \
-  ghcr.io/asphaltwhale/homestream-server:v0.1.0
+  ghcr.io/asphaltwhale/homestream-server:v0.2.0
 ```
 Или из исходников через compose:
 ```bash

@@ -16,8 +16,8 @@ Unicode true
 !include "StrFunc.nsh"
 ${StrRep}
 
-Name "Homestream Server 0.1.0"
-OutFile "..\build\homestream-server-0.1.0-x64-setup.exe"
+Name "Homestream Server 0.2.0"
+OutFile "..\build\homestream-server-0.2.0-x64-setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Homestream"
 RequestExecutionLevel admin ; service registration needs elevation (one UAC prompt)
 
@@ -213,8 +213,8 @@ Section "Homestream Server" SecMain
   ; ---- uninstaller + registry (64-bit view, machine-wide) ----
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   SetRegView 64
-  WriteRegStr HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\HomestreamServer" "DisplayName" "Homestream Server 0.1.0"
-  WriteRegStr HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\HomestreamServer" "DisplayVersion" "0.1.0"
+  WriteRegStr HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\HomestreamServer" "DisplayName" "Homestream Server 0.2.0"
+  WriteRegStr HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\HomestreamServer" "DisplayVersion" "0.2.0"
   WriteRegStr HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\HomestreamServer" "Publisher" "Homestream"
   WriteRegStr HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\HomestreamServer" "InstallLocation" "$INSTDIR"
   WriteRegStr HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\HomestreamServer" "UninstallString" '"$INSTDIR\Uninstall.exe"'

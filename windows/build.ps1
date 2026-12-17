@@ -4,7 +4,7 @@
 #
 # Steps:  0. tests            1. SPA build (web\ -> web\dist)
 #         2. PyInstaller exe  3. dist assembly (icon, web, WinSW, ffmpeg)
-#         4. NSIS installer   -> build\homestream-server-0.1.0-x64-setup.exe
+#         4. NSIS installer   -> build\homestream-server-0.2.0-x64-setup.exe
 #
 # Prerequisites (once per machine):
 #   - server\.venv with project deps + pyinstaller
@@ -106,7 +106,7 @@ Push-Location $PSScriptRoot
 if ($LASTEXITCODE -ne 0) { Pop-Location; throw "makensis failed" }
 Pop-Location
 
-$setup = Join-Path $Build "homestream-server-0.1.0-x64-setup.exe"
+$setup = Join-Path $Build "homestream-server-0.2.0-x64-setup.exe"
 Write-Host ""
 Write-Host "OK -> $setup"
 Write-Host ("     size: {0:N1} MB" -f ((Get-Item $setup).Length / 1MB))
