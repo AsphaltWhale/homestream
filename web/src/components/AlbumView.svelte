@@ -12,7 +12,7 @@
   let err = $state('');
   let failedCover = $state(false);
 
-  // metadata enrichment (MusicBrainz) — admin only
+  // metadata enrichment (MusicBrainz / Deezer) — admin only
   let identifyOpen = $state(false);
   let identifying = $state(false);
   let candidates = $state([]);
@@ -67,7 +67,12 @@
     try {
       const res = await api(`/api/library/albums/${id}/apply-metadata`, {
         method: 'POST',
-        body: { mb_release_group_id: c.id, title: c.title, artist: c.artist },
+        body: {
+          provider: c.provider || 'musicbrainz',
+          id: c.id,
+          title: c.title,
+          artist: c.artist,
+        },
       });
       notify(`Метаданные применены: ${res.matched_tracks}/${res.total_tracks} трек(ов)`);
       identifyOpen = false;
@@ -101,8 +106,15 @@
       <div class="meta">
         {album.artist || '—'}{album.year ? ` · ${album.year}` : ''} ·
         {album.tracks.length} трек(ов)
-        {#if album.mb_release_group_id}
-          <span class="badge" title="Названия взяты из MusicBrainz">MB ✓</span>
+        {#if album.mb_release_group_id || album.metadata_provider}
+          <span
+            class="badge"
+            title={album.metadata_provider === 'deezer'
+              ? 'Названия взяты из Deezer'
+              : 'Названия взяты из MusicBrainz'}
+          >
+            {album.metadata_provider === 'deezer' ? 'Deezer ✓' : 'MB ✓'}
+          </span>
         {/if}
       </div>
     </div>
@@ -126,12 +138,12 @@
       onkeydown={(e) => { if (e.key === 'Escape') closeIdentify(); }}
       role="dialog"
       aria-modal="true"
-      aria-label="Поиск метаданных в MusicBrainz"
+      aria-label="Поиск метаданных"
       tabindex="-1"
     >
       <div class="modal">
         <div class="modal-head">
-          <h2>MusicBrainz</h2>
+          <h2>Поиск метаданных</h2>
           <button class="btn" onclick={closeIdentify} aria-label="Закрыть">✕</button>
         </div>
         {#if identifying}

@@ -37,6 +37,7 @@ _NEW_COLUMNS: dict[str, list[tuple[str, str]]] = {
     "albums": [
         ("mb_release_group_id", "VARCHAR(36)"),
         ("enriched_at", "DATETIME"),
+        ("metadata_provider", "VARCHAR(16)"),
     ],
 }
 

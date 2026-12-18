@@ -142,6 +142,7 @@ def album_detail(album_id: int, db: Session = Depends(get_db), _=Depends(get_cur
         "year": album.year,
         "artist": album.artist.name if album.artist else None,
         "mb_release_group_id": album.mb_release_group_id,
+        "metadata_provider": album.metadata_provider,
         "tracks": [_track_dict(t) for t in tracks],
     }
 
@@ -192,7 +193,7 @@ def track_detail(track_id: int, db: Session = Depends(get_db), _=Depends(get_cur
     return _track_dict(t)
 
 
-# --- Metadata enrichment (MusicBrainz) — admin-only ---
+# --- Metadata enrichment (MusicBrainz / Deezer) — admin-only ---
 
 
 @router.get("/metadata/status")
@@ -215,21 +216,21 @@ def metadata_run(_=Depends(require_admin)):
 
 @router.post("/albums/{album_id}/identify")
 def album_identify(album_id: int, db: Session = Depends(get_db), _=Depends(require_admin)):
-    """Search MusicBrainz for release-group candidates for an album.
+    """Search the configured provider for album candidates.
 
     Read-only: nothing changes until apply-metadata is called with a choice.
     """
-    from ..metadata import MetadataError, search_release_groups
+    from ..metadata import MetadataError, search_candidates
 
     album = db.get(Album, album_id)
     if album is None:
         raise HTTPException(404, "Album not found")
     try:
-        candidates = search_release_groups(
+        candidates = search_candidates(
             album.artist.name if album.artist else None, album.title
         )
     except MetadataError as exc:
-        raise HTTPException(502, f"MusicBrainz lookup failed: {exc}") from exc
+        raise HTTPException(502, f"Metadata lookup failed: {exc}") from exc
     return {
         "album_id": album.id,
         "current": {
@@ -248,8 +249,8 @@ def album_apply_metadata(
     db: Session = Depends(get_db),
     _=Depends(require_admin),
 ):
-    """Apply a chosen MusicBrainz release-group: rewrite album/track names,
-    numbers and year in the DB (audio files are untouched)."""
+    """Apply a chosen candidate: rewrite album/track names, numbers and year
+    in the DB (audio files are untouched)."""
     from ..metadata import MetadataError, apply_release_group
 
     album = db.get(Album, album_id)
@@ -257,7 +258,8 @@ def album_apply_metadata(
         raise HTTPException(404, "Album not found")
     try:
         result = apply_release_group(db, album_id, {
-            "id": body.mb_release_group_id,
+            "id": body.id or body.mb_release_group_id,
+            "provider": body.provider,
             "title": body.title,
             "artist": body.artist,
         })

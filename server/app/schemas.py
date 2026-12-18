@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class LoginRequest(BaseModel):
@@ -45,11 +45,28 @@ class PlaylistItemCreate(BaseModel):
 
 
 class ApplyMetadataRequest(BaseModel):
-    """A MusicBrainz release-group candidate chosen in the UI (or auto-run)."""
+    """A metadata candidate chosen in the UI (or auto-run).
 
-    mb_release_group_id: str = Field(min_length=16, max_length=64, pattern=r"^[0-9a-fA-F-]+$")
+    ``id`` is provider-specific (a MusicBrainz release-group id or a Deezer
+    album id). ``mb_release_group_id`` is the legacy MusicBrainz-only spelling
+    and is still accepted; it implies ``provider="musicbrainz"``.
+    """
+
+    provider: str = Field(default="musicbrainz", pattern=r"^(musicbrainz|deezer)$")
+    id: str | None = Field(default=None, min_length=4, max_length=64)
+    mb_release_group_id: str | None = Field(
+        default=None, min_length=16, max_length=64, pattern=r"^[0-9a-fA-F-]+$"
+    )
     title: str | None = Field(default=None, max_length=500)
     artist: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def _require_one_id(self):
+        if not self.id and not self.mb_release_group_id:
+            raise ValueError("one of id / mb_release_group_id is required")
+        if self.mb_release_group_id and self.provider != "musicbrainz":
+            raise ValueError("mb_release_group_id implies provider=musicbrainz")
+        return self
 
 
 def sanitize_filename(name: str) -> str:

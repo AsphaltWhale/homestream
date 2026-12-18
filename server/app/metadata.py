@@ -1,12 +1,17 @@
-"""MusicBrainz metadata enrichment.
+"""Metadata enrichment (MusicBrainz, with a Deezer fallback).
 
 Jellyfin-style flow for music: after a library scan (or on demand from the
-admin UI), search MusicBrainz release-groups for each album and, on a
-confident match, rewrite the DB display fields — track titles, track/disc
-numbers, album title, year, artist credits — so the library shows proper
-names instead of raw file names. Audio files are never modified; if a file
-changes on disk later, the scanner resyncs that track from its tags and the
-album can simply be identified again.
+admin UI), search the metadata source for each album and, on a confident
+match, rewrite the DB display fields — track titles, track/disc numbers,
+album title, year, artist credits — so the library shows proper names
+instead of raw file names. Audio files are never modified; if a file changes
+on disk later, the scanner resyncs that track from its tags and the album
+can simply be identified again.
+
+MusicBrainz is the canonical source; when it is unreachable from a network,
+``HS_METADATA_PROVIDER=deezer`` switches the whole pipeline to Deezer (see
+metadata_deezer.py). Both providers produce the same candidate/track shapes,
+so search, scoring and apply logic are shared.
 
 MusicBrainz etiquette (the service enforces it):
 - at most ~1 request/second → global client-side throttle,
@@ -201,6 +206,7 @@ def search_release_groups(artist: str | None, album_title: str | None) -> list[d
         )
         scored.append((score, {
             "id": rg["id"],
+            "provider": "musicbrainz",
             "title": rg_title,
             "artist": rg_artist,
             "year": (rg.get("first-release-date") or "")[:4] or None,
@@ -209,6 +215,26 @@ def search_release_groups(artist: str | None, album_title: str | None) -> list[d
         }))
     scored.sort(key=lambda pair: pair[0], reverse=True)
     return [candidate for _score, candidate in scored]
+
+
+# ---------------------------------------------------------------------------
+# Provider dispatch (HS_METADATA_PROVIDER: musicbrainz | deezer)
+# ---------------------------------------------------------------------------
+
+def _active_provider() -> str:
+    provider = (get_settings().metadata_provider or "musicbrainz").strip().lower()
+    if provider not in ("musicbrainz", "deezer"):
+        raise MetadataError(f"Unknown metadata provider: {provider}")
+    return provider
+
+
+def search_candidates(artist: str | None, album_title: str | None) -> list[dict]:
+    """Search the configured provider; candidates carry a ``provider`` field."""
+    if _active_provider() == "deezer":
+        from . import metadata_deezer
+
+        return metadata_deezer.search_deezer(artist, album_title)
+    return search_release_groups(artist, album_title)
 
 
 def fetch_release_tracks(rg_id: str) -> dict:
@@ -254,10 +280,11 @@ def fetch_release_tracks(rg_id: str) -> dict:
 # ---------------------------------------------------------------------------
 
 def apply_release_group(db, album_id: int, candidate: dict) -> dict:
-    """Fetch the candidate release-group and rewrite the album's DB rows.
+    """Fetch the candidate from its provider and rewrite the album's DB rows.
 
-    ``candidate`` needs ``id``; ``title``/``artist`` are optional overrides
-    (the UI passes what the identify search returned). Returns
+    ``candidate`` needs ``id`` and (optionally) ``provider`` — defaulting to
+    the configured one; ``title``/``artist`` are optional overrides (the UI
+    passes what the identify search returned). Returns
     ``{"album_id", "matched_tracks", "total_tracks"}``.
     """
     from .models import Album, Track
@@ -265,7 +292,15 @@ def apply_release_group(db, album_id: int, candidate: dict) -> dict:
     album = db.get(Album, album_id)
     if album is None:
         raise MetadataError("Album not found")
-    data = fetch_release_tracks(candidate["id"])
+    provider = (candidate.get("provider") or "").strip().lower() or _active_provider()
+    if provider == "deezer":
+        from . import metadata_deezer
+
+        data = metadata_deezer.fetch_deezer_tracks(candidate["id"])
+    elif provider == "musicbrainz":
+        data = fetch_release_tracks(candidate["id"])
+    else:
+        raise MetadataError(f"Unknown metadata provider: {provider}")
     release, mb_tracks = data["release"], data["tracks"]
 
     # Album: canonical title from the release-group, year from the release.
@@ -275,7 +310,9 @@ def apply_release_group(db, album_id: int, candidate: dict) -> dict:
     year = _release_year(release)
     if year:
         album.year = year
-    album.mb_release_group_id = candidate.get("id") or album.mb_release_group_id
+    album.metadata_provider = provider
+    if provider == "musicbrainz":
+        album.mb_release_group_id = candidate.get("id") or album.mb_release_group_id
 
     # Artist: canonical MB credit. The old artist row is deleted only when
     # nothing references it anymore (other albums/tracks keep using it).
@@ -330,8 +367,8 @@ def apply_release_group(db, album_id: int, candidate: dict) -> dict:
             f"Cannot apply: an album with this title already exists for the artist ({exc.orig})"
         ) from exc
     log.info(
-        "Applied MusicBrainz metadata to album #%s '%s' (%s/%s tracks matched)",
-        album.id, new_title, len(used), len(album_tracks),
+        "Applied %s metadata to album #%s '%s' (%s/%s tracks matched)",
+        provider, album.id, new_title, len(used), len(album_tracks),
     )
     return {"album_id": album.id, "matched_tracks": len(used), "total_tracks": len(album_tracks)}
 
@@ -341,7 +378,8 @@ def apply_release_group(db, album_id: int, candidate: dict) -> dict:
 # ---------------------------------------------------------------------------
 
 def enrich_album(db, album) -> str:
-    """Search MB for one album and auto-apply a confident match.
+    """Search the configured provider for one album and auto-apply a
+    confident match.
 
     Returns "enriched", "no-match" or "low-confidence". Every outcome marks
     the album as processed (enriched_at) so the auto-pass does not retry it
@@ -349,7 +387,7 @@ def enrich_album(db, album) -> str:
     """
     artist_name = album.artist.name if album.artist else None
     try:
-        candidates = search_release_groups(artist_name, album.title)
+        candidates = search_candidates(artist_name, album.title)
         best = candidates[0] if candidates else None
         if best is None:
             return "no-match"

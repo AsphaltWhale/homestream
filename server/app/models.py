@@ -56,10 +56,12 @@ class Album(Base):
     artist_id: Mapped[int | None] = mapped_column(ForeignKey("artists.id", ondelete="SET NULL"))
     year: Mapped[int | None] = mapped_column(Integer)
     added_at: Mapped[datetime] = mapped_column(default=_now)
-    # MusicBrainz enrichment: id of the applied release-group (provenance) and
-    # when the album was last processed by the auto-pass (any outcome — so
-    # permanently unmatched albums are not retried on every scan).
+    # Metadata enrichment provenance: id of the applied MusicBrainz
+    # release-group, which provider produced the current names, and when the
+    # album was last processed by the auto-pass (any outcome — so permanently
+    # unmatched albums are not retried on every scan).
     mb_release_group_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    metadata_provider: Mapped[str | None] = mapped_column(String(16), nullable=True)
     enriched_at: Mapped[datetime | None] = mapped_column(nullable=True)
 
     artist: Mapped[Artist | None] = relationship(back_populates="albums")
