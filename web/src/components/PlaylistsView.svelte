@@ -58,6 +58,19 @@
   <button class="btn primary" type="submit">Создать</button>
 </form>
 
+<h2 style="font-size:17px;margin:6px 0 12px">Умные плейлисты</h2>
+<p class="page-sub">Собираются автоматически из библиотеки и вашей истории прослушивания</p>
+<div class="chip-grid" style="margin-bottom:26px">
+  <button class="chip" onclick={() => navigate('/smart/recent')}>🕐 Недавно играли</button>
+  <button class="chip" onclick={() => navigate('/smart/frequent')}>🔥 Часто играемое</button>
+  <button class="chip" onclick={() => navigate('/smart/new')}>✨ Новинки</button>
+  <button class="chip" onclick={() => navigate('/smart/random')}>🎲 Случайные</button>
+  <button class="chip" onclick={() => navigate('/smart/genre')}>🎸 По жанру</button>
+  <button class="chip" onclick={() => navigate('/smart/decade')}>📅 По десятилетию</button>
+</div>
+
+<h2 style="font-size:17px;margin:6px 0 12px">Мои плейлисты</h2>
+
 {#if loading}
   <div class="spinner"></div>
 {:else if err}

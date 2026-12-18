@@ -159,10 +159,22 @@ def fetch_deezer_tracks(album_id: str) -> dict:
         raise MetadataError(f"Deezer album {album_id} has no usable track list")
     tracks.sort(key=lambda t: (t["disc_no"] or 0, t["track_no"] or 0, t["title"]))
     artist_name = ((album.get("artist") or {}).get("name") or "").strip()
+    genre_names = [
+        name
+        for name in (
+            (g.get("name") or "").strip()
+            for g in ((album.get("genres") or {}).get("data") or [])
+            if isinstance(g, dict)
+        )
+        if name
+    ]
     release = {
         "id": str(album.get("id")),
         "title": (album.get("title") or "").strip(),
         "date": album.get("release_date") or "",
         "artist-credit": [{"name": artist_name, "joinphrase": ""}],
+        # Album-level genres (Deezer groups several); None when the album has
+        # none. The apply step fills empty track genres from this.
+        "genre": ", ".join(genre_names) or None,
     }
     return {"release": release, "tracks": tracks}

@@ -1,6 +1,7 @@
 <script>
   import { api, mediaUrl } from '../lib/api.js';
   import { playQueue } from '../lib/player.js';
+  import { startRadio } from '../lib/smart.js';
   import { navigate } from '../lib/router.js';
   import { user, notify } from '../lib/stores.js';
   import TrackList from './TrackList.svelte';
@@ -124,6 +125,10 @@
       class="btn primary"
       disabled={!album.tracks.length}
       onclick={() => playQueue(album.tracks, 0)}>▶ Играть альбом</button>
+    <button
+      class="btn"
+      disabled={!album.tracks.length}
+      onclick={() => startRadio({ album_id: id })}>📻 Радио</button>
     {#if $user?.role === 'admin'}
       <button class="btn" onclick={openIdentify}>🏷 Обновить метаданные</button>
     {/if}

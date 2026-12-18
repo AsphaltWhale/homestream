@@ -358,6 +358,14 @@ def apply_release_group(db, album_id: int, candidate: dict) -> dict:
             track_artist = _get_or_create_artist(db, mb_track["artist_name"])
             if track_artist is not None:
                 best.artist = track_artist
+
+    # Genre: providers that carry album-level genres (Deezer) fill the empty
+    # track genres — tags stay untouched where they exist.
+    genre = (release.get("genre") or "").strip()
+    if genre:
+        for track in album_tracks:
+            if not track.genre:
+                track.genre = genre[:128]
     album.enriched_at = dt.datetime.now(dt.timezone.utc)
     try:
         db.commit()

@@ -19,7 +19,7 @@
         ? 'albums'
         : first === 'artist'
           ? 'artists'
-          : first === 'playlist'
+          : first === 'playlist' || first === 'smart'
             ? 'playlists'
             : first),
   );

@@ -1,6 +1,7 @@
 <script>
   import { player, notify } from '../lib/stores.js';
   import { playQueue } from '../lib/player.js';
+  import { startRadio } from '../lib/smart.js';
   import { fmtTime } from '../lib/format.js';
   import { api, mediaUrl } from '../lib/api.js';
 
@@ -92,6 +93,13 @@
       </div>
       <span class="dur">{fmtTime(t.duration_s)}</span>
       <span class="actions">
+        <button
+          class="icon-btn"
+          title="Радио от этого трека"
+          onclick={(e) => {
+            e.stopPropagation();
+            startRadio({ track_id: t.id });
+          }}>📻</button>
         <button class="icon-btn" title="Добавить в плейлист" onclick={(e) => openAdd(t, e)}>＋</button>
         {#if onRemove}
           <button

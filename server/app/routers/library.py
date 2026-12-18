@@ -36,6 +36,7 @@ def _track_dict(t: Track) -> dict:
         "bitrate": t.bitrate,
         "sample_rate": t.sample_rate,
         "codec": t.codec,
+        "genre": t.genre,
         "file_size": t.file_size,
         "has_cover": t.has_cover,
         "stream_url": f"/api/stream/{t.id}/original",

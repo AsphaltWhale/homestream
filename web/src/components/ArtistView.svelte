@@ -1,6 +1,7 @@
 <script>
   import { api } from '../lib/api.js';
   import { playQueue } from '../lib/player.js';
+  import { startRadio } from '../lib/smart.js';
   import { navigate } from '../lib/router.js';
   import TrackList from './TrackList.svelte';
 
@@ -54,6 +55,10 @@
       class="btn primary"
       disabled={!tracks.length}
       onclick={() => playQueue(tracks, 0)}>▶ Играть все треки</button>
+    <button
+      class="btn"
+      disabled={!tracks.length}
+      onclick={() => startRadio({ artist_id: id })}>📻 Радио</button>
     <button class="btn" onclick={() => navigate('/artists')}>← Ко всем исполнителям</button>
   </div>
 

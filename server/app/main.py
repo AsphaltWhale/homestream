@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from .config import get_settings
 from .db import SessionLocal, get_db, init_db
 from .models import User
-from .routers import admin, auth, library, playlists, stats, stream, upload
+from .routers import admin, auth, library, playlists, smart, stats, stream, upload
 from .security import hash_password
 from .scanner import full_scan_threadsafe
 
@@ -98,6 +98,7 @@ app.include_router(admin.router)
 app.include_router(upload.router)
 app.include_router(stream.router)
 app.include_router(stats.router)
+app.include_router(smart.router)
 
 
 @app.get("/api/health")

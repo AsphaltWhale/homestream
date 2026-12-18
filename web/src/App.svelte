@@ -16,6 +16,7 @@
   import StatsView from './components/StatsView.svelte';
   import PlaylistsView from './components/PlaylistsView.svelte';
   import PlaylistView from './components/PlaylistView.svelte';
+  import SmartView from './components/SmartView.svelte';
 
   let searchInput = '';
   let debounceT = 0;
@@ -81,6 +82,8 @@
           <PlaylistsView />
         {:else if section === 'playlist'}
           <PlaylistView {id} />
+        {:else if section === 'smart'}
+          <SmartView kind={id} />
         {:else if section === 'stats'}
           <StatsView />
         {:else}

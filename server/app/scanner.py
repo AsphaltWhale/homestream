@@ -60,6 +60,7 @@ def read_tags(path: Path) -> dict:
         "title": None, "artist": None, "album": None, "year": None,
         "track_no": None, "disc_no": None, "duration_s": 0.0,
         "bitrate": 0, "sample_rate": 0, "codec": "", "has_cover": False,
+        "genre": None,
     }
     try:
         f = MutagenFile(path, easy=False)
@@ -86,6 +87,9 @@ def read_tags(path: Path) -> dict:
         meta["year"] = int(digits) if digits else None
     meta["track_no"] = _track_number(_tag_value(tags, "tracknumber", "TRCK", "trkn"))
     meta["disc_no"] = _track_number(_tag_value(tags, "discnumber", "TPOS", "disk"))
+    genre = _tag_value(tags, "genre", "TCON", "\xa9gen")
+    if genre:
+        meta["genre"] = genre.strip()[:128]
 
     has_cover = bool(getattr(f, "pictures", None))
     if tags is not None:
@@ -157,6 +161,7 @@ def scan_paths(db: Session, files: list[Path]) -> dict:
                 duration_s=meta["duration_s"], bitrate=meta["bitrate"],
                 sample_rate=meta["sample_rate"], codec=meta["codec"],
                 file_size=st.st_size, mtime=st.st_mtime, has_cover=meta["has_cover"],
+                genre=meta["genre"],
                 artist_id=artist.id if artist else None,
                 album_id=album.id if album else None,
             ))
@@ -172,6 +177,7 @@ def scan_paths(db: Session, files: list[Path]) -> dict:
             existing.file_size = st.st_size
             existing.mtime = st.st_mtime
             existing.has_cover = meta["has_cover"]
+            existing.genre = meta["genre"]
             existing.artist_id = artist.id if artist else None
             existing.album_id = album.id if album else None
             stats["updated"] += 1

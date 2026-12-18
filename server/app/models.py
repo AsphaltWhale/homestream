@@ -80,6 +80,9 @@ class Track(Base):
     bitrate: Mapped[int] = mapped_column(Integer, default=0)  # bps
     sample_rate: Mapped[int] = mapped_column(Integer, default=0)
     codec: Mapped[str] = mapped_column(String(64), default="")
+    # Free-form genre from the file tag (TCON/genre/©gen); may also be filled
+    # by metadata enrichment (Deezer album genres). Feeds smart playlists.
+    genre: Mapped[str | None] = mapped_column(String(128), nullable=True)
     file_size: Mapped[int] = mapped_column(Integer, default=0)
     mtime: Mapped[float] = mapped_column(Float, default=0.0)
     has_cover: Mapped[bool] = mapped_column(default=False)

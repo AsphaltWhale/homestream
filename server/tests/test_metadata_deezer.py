@@ -45,6 +45,7 @@ ALBUM_RESPONSE = {
     "release_date": "1997-06-17",
     "artist": {"name": "Deezer Artist"},
     "record_type": "album",
+    "genres": {"data": [{"name": "Electronic"}, {"name": "Pop"}]},
 }
 
 TRACKS_RESPONSE = {
@@ -108,6 +109,7 @@ def test_deezer_fetch_flattens_tracks(monkeypatch):
     # release dict is MusicBrainz-shaped so the shared apply logic works
     assert data["release"]["date"] == "1997-06-17"
     assert data["release"]["artist-credit"][0]["name"] == "Deezer Artist"
+    assert data["release"]["genre"] == "Electronic, Pop"
 
 
 # --- endpoints ---------------------------------------------------------------
@@ -157,6 +159,50 @@ def test_deezer_apply_rewrites_db(deezer_provider, monkeypatch, client, auth):
                             .order_by(Track.track_no)).all()
         assert [t.track_no for t in tracks] == [1, 2]
         assert db.scalar(select(Artist).where(Artist.name_norm == "the creators")) is None
+    finally:
+        db.close()
+
+
+def test_deezer_apply_fills_track_genres(deezer_provider, monkeypatch, client, auth):
+    """Album genres fill empty track genres; existing ones are kept."""
+    # Own unique mock data: reusing ALBUM_ID would collide with the rename
+    # from test_deezer_apply_rewrites_db (unique artist_id + title_norm).
+    dz_mock(
+        monkeypatch,
+        search={"data": [{"id": 777001, "title": "Genre Filler Album",
+                          "artist": {"name": "Genre Filler Artist"},
+                          "record_type": "album"}]},
+        album={"id": 777001, "title": "Genre Filler Album",
+               "release_date": "2001",
+               "artist": {"name": "Genre Filler Artist"},
+               "genres": {"data": [{"name": "Electronic"}, {"name": "Pop"}]}},
+        tracks={"data": [
+            {"track_position": 1, "disk_number": 1, "title": "Track One",
+             "duration": 180, "artist": {"name": "Genre Filler Artist"}},
+            {"track_position": 2, "disk_number": 1, "title": "Track Two",
+             "duration": 190, "artist": {"name": "Genre Filler Artist"}},
+        ]},
+    )
+    album_id = make_album(artist="genre filler", album_title="genre filler album",
+                          track_titles=("Track One", "Track Two"))
+    db = SessionLocal()
+    try:
+        tracks = db.scalars(select(Track).where(Track.album_id == album_id)
+                            .order_by(Track.track_no)).all()
+        assert tracks[0].genre is None and tracks[1].genre is None
+        tracks[0].genre = "Existing Genre"   # must survive the apply
+        db.commit()
+    finally:
+        db.close()
+    r = client.post(f"/api/library/albums/{album_id}/apply-metadata",
+                    json={"provider": "deezer", "id": "777001"}, headers=auth)
+    assert r.status_code == 200, r.text
+    db = SessionLocal()
+    try:
+        tracks = db.scalars(select(Track).where(Track.album_id == album_id)
+                            .order_by(Track.track_no)).all()
+        assert tracks[0].genre == "Existing Genre"
+        assert tracks[1].genre == "Electronic, Pop"   # Deezer genres joined
     finally:
         db.close()
 
