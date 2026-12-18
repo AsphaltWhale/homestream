@@ -57,6 +57,10 @@ a = Analysis(
         "httpx",
         "sqlalchemy",
         "pydantic_settings",
+        # серверные модули метаданных: диспетчер и оба провайдера подключаются
+        # из функций (library.py / metadata.py) — гарантируем попадание в сборку
+        "app.metadata",
+        "app.metadata_deezer",
         # трей
         "pystray._win32",
         "PIL",

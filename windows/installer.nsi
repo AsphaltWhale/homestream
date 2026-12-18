@@ -16,7 +16,7 @@ Unicode true
 !include "StrFunc.nsh"
 ${StrRep}
 
-!define VERSION "0.2.1"
+!define VERSION "0.3.0"
 Name "Homestream Server ${VERSION}"
 OutFile "..\build\homestream-server-${VERSION}-x64-setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Homestream"
