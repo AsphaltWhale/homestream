@@ -73,6 +73,17 @@ def list_artists(
     }
 
 
+def _album_cover_url(db: Session, album_id: int) -> str | None:
+    """Cover URL for an album: first track (by disc/track order) with embedded art."""
+    cover_track = db.scalar(
+        select(Track.id)
+        .where(Track.album_id == album_id, Track.has_cover.is_(True))
+        .order_by(Track.disc_no.asc(), Track.track_no.asc())
+        .limit(1)
+    )
+    return f"/api/stream/covers/{cover_track}" if cover_track else None
+
+
 @router.get("/artists/{artist_id}/albums")
 def artist_albums(artist_id: int, db: Session = Depends(get_db), _=Depends(get_current_user)):
     artist = db.get(Artist, artist_id)
@@ -85,7 +96,8 @@ def artist_albums(artist_id: int, db: Session = Depends(get_db), _=Depends(get_c
         "artist": {"id": artist.id, "name": artist.name},
         "items": [
             {"id": al.id, "title": al.title, "year": al.year,
-             "track_count": db.scalar(select(func.count(Track.id)).where(Track.album_id == al.id))}
+             "track_count": db.scalar(select(func.count(Track.id)).where(Track.album_id == al.id)),
+             "cover_url": _album_cover_url(db, al.id)}
             for al in albums
         ],
     }
@@ -111,19 +123,13 @@ def list_albums(
     ).unique().all()
     items = []
     for al in rows:
-        cover_track = db.scalar(
-            select(Track.id)
-            .where(Track.album_id == al.id, Track.has_cover.is_(True))
-            .order_by(Track.disc_no.asc(), Track.track_no.asc())
-            .limit(1)
-        )
         items.append({
             "id": al.id,
             "title": al.title,
             "year": al.year,
             "artist": al.artist.name if al.artist else None,
             "track_count": db.scalar(select(func.count(Track.id)).where(Track.album_id == al.id)),
-            "cover_url": f"/api/stream/covers/{cover_track}" if cover_track else None,
+            "cover_url": _album_cover_url(db, al.id),
         })
     return {"total": total, "items": items}
 

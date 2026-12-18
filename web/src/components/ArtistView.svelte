@@ -1,5 +1,5 @@
 <script>
-  import { api } from '../lib/api.js';
+  import { api, mediaUrl } from '../lib/api.js';
   import { playQueue } from '../lib/player.js';
   import { startRadio } from '../lib/smart.js';
   import { navigate } from '../lib/router.js';
@@ -12,6 +12,11 @@
   let tracks = $state([]);
   let loading = $state(true);
   let err = $state('');
+  let failedCovers = $state(new Set());
+
+  function coverFail(id) {
+    failedCovers = new Set([...failedCovers, id]);
+  }
 
   async function load() {
     loading = true;
@@ -67,7 +72,17 @@
     <div class="card-grid" style="margin-bottom:28px">
       {#each albums as al (al.id)}
         <div class="card" onclick={() => navigate('/album/' + al.id)}>
-          <div class="art">💿</div>
+          {#if al.cover_url && !failedCovers.has(al.id)}
+            <img
+              class="art"
+              src={mediaUrl(al.cover_url)}
+              alt=""
+              loading="lazy"
+              onerror={() => coverFail(al.id)}
+            />
+          {:else}
+            <div class="art">💿</div>
+          {/if}
           <div class="c-title">{al.title}</div>
           <div class="c-sub">{al.year || ''} · {al.track_count} трек(ов)</div>
         </div>

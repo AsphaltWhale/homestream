@@ -19,7 +19,7 @@ Unicode true
 ${Using:StrFunc} StrRep
 ${Using:StrFunc} StrStr
 
-!define VERSION "0.4.0"
+!define VERSION "0.4.1"
 Name "Homestream Server ${VERSION}"
 OutFile "..\build\homestream-server-${VERSION}-x64-setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Homestream"

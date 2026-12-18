@@ -144,6 +144,50 @@ def test_list_albums(client, auth):
     mp3.unlink(missing_ok=True)
 
 
+@pytest.mark.skipif(not HAS_FFMPEG, reason="ffmpeg not installed")
+def test_artist_albums_include_cover_url(client, auth):
+    """Album cards on the artist page need cover_url (fix: it was missing)."""
+    from sqlalchemy import select
+
+    from app.db import SessionLocal
+    from app.models import Track
+
+    mp3 = STAGING / "artist_cover_test.mp3"
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=8000:cl=mono",
+            "-t", "0.25",
+            "-metadata", "title=Artist Cover Test Song",
+            "-metadata", "artist=Cover Test Artist",
+            "-metadata", "album=Cover Test Album",
+            "-id3v2_version", "3",
+            str(mp3),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    r = client.post(
+        "/api/upload",
+        files={"files": ("artist_cover_test.mp3", mp3.read_bytes(), "audio/mpeg")},
+        headers=auth,
+    )
+    assert r.status_code == 200, r.text
+    mp3.unlink(missing_ok=True)
+
+    with SessionLocal() as db:
+        track = db.scalar(select(Track).where(Track.title == "Artist Cover Test Song"))
+        assert track is not None
+        # fixtures carry no art; the endpoint reads the flag, not the file
+        track.has_cover = True
+        db.commit()
+        album_id, artist_id = track.album_id, track.album.artist_id
+
+    r = client.get(f"/api/library/artists/{artist_id}/albums", headers=auth)
+    assert r.status_code == 200
+    entry = next(a for a in r.json()["items"] if a["id"] == album_id)
+    assert entry["cover_url"] == f"/api/stream/covers/{track.id}"
+
+
 def test_upload_path_traversal_rejected(client, auth):
     r = client.post(
         "/api/upload",
