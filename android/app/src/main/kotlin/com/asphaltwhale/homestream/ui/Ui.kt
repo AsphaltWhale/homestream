@@ -13,10 +13,14 @@ sealed interface Screen {
     data class Album(val id: Int, val title: String) : Screen
     data class Artist(val id: Int, val name: String) : Screen
     data class Playlist(val id: Int, val name: String) : Screen
+
+    /** M9: умная подборка. kind = recent|frequent|new|random|genre|decade. */
+    data class Smart(val kind: String, val genre: String? = null, val decade: Int? = null) : Screen
 }
 
 enum class Tab(val label: String) {
     TRACKS("Треки"),
+    BROWSE("Обзор"),
     ALBUMS("Альбомы"),
     ARTISTS("Исполнители"),
     PLAYLISTS("Плейлисты"),

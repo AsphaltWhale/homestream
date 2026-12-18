@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,14 +26,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.FiberNew
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -49,11 +57,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.asphaltwhale.homestream.net.Album
 import com.asphaltwhale.homestream.net.Api
 import com.asphaltwhale.homestream.net.Artist
+import com.asphaltwhale.homestream.net.Decade
+import com.asphaltwhale.homestream.net.Genre
 import com.asphaltwhale.homestream.net.PlaylistSummary
 import com.asphaltwhale.homestream.net.Track
 import kotlinx.coroutines.CancellationException
@@ -91,6 +102,7 @@ fun HomeScreen() {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (UiState.tab) {
                 Tab.TRACKS -> TracksTab()
+                Tab.BROWSE -> BrowseTab()
                 Tab.ALBUMS -> AlbumsTab()
                 Tab.ARTISTS -> ArtistsTab()
                 Tab.PLAYLISTS -> PlaylistsTab()
@@ -418,4 +430,197 @@ private fun PlaylistsTab() {
             },
         )
     }
+}
+
+// ---- M9: вкладка «Обзор» — умные подборки (/api/smart) ----
+
+private data class SmartEntry(
+    val kind: String,
+    val title: String,
+    val sub: String,
+    val icon: ImageVector,
+)
+
+@Composable
+private fun BrowseTab() {
+    var genrePicker by remember { mutableStateOf(false) }
+    var decadePicker by remember { mutableStateOf(false) }
+    // Подзаголовки — паритет с web SmartView.
+    val entries = listOf(
+        SmartEntry("recent", "Недавно играли", "Последнее из вашей истории прослушивания", Icons.Default.History),
+        SmartEntry("frequent", "Часто играемое", "Самое играемое за период", Icons.Default.Whatshot),
+        SmartEntry("new", "Новинки", "Недавно добавленные в библиотеку", Icons.Default.FiberNew),
+        SmartEntry("random", "Случайные треки", "Случайная выборка из библиотеки", Icons.Default.Shuffle),
+        SmartEntry("genre", "По жанру", "Все треки выбранного жанра", Icons.Default.Category),
+        SmartEntry("decade", "По десятилетию", "Треки альбомов выбранного десятилетия", Icons.Default.CalendarMonth),
+    )
+
+    Column(Modifier.fillMaxSize()) {
+        Text(
+            "Умные подборки",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
+        )
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(entries) { e ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            when (e.kind) {
+                                "genre" -> genrePicker = true
+                                "decade" -> decadePicker = true
+                                else -> UiState.push(Screen.Smart(e.kind))
+                            }
+                        }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            e.icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(e.title, style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            e.sub,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Icon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+
+    if (genrePicker) {
+        GenrePickerDialog(onDismiss = { genrePicker = false })
+    }
+    if (decadePicker) {
+        DecadePickerDialog(onDismiss = { decadePicker = false })
+    }
+}
+
+@Composable
+private fun GenrePickerDialog(onDismiss: () -> Unit) {
+    var genres by remember { mutableStateOf<List<Genre>?>(null) }
+    LaunchedEffect(Unit) {
+        genres = try {
+            withContext(Dispatchers.IO) { Api.smartGenres() }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } },
+        title = { Text("Жанры") },
+        text = {
+            val list = genres
+            when {
+                list == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                list.isEmpty() -> Text(
+                    "В библиотеке пока нет жанров",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                else -> LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                    items(list) { g ->
+                        TextButton(
+                            onClick = {
+                                onDismiss()
+                                UiState.push(Screen.Smart("genre", genre = g.name))
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    g.name.replaceFirstChar { it.uppercase() },
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    trackCountLabel(g.count),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun DecadePickerDialog(onDismiss: () -> Unit) {
+    var decades by remember { mutableStateOf<List<Decade>?>(null) }
+    LaunchedEffect(Unit) {
+        decades = try {
+            withContext(Dispatchers.IO) { Api.smartDecades() }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } },
+        title = { Text("Десятилетия") },
+        text = {
+            val list = decades
+            when {
+                list == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                list.isEmpty() -> Text(
+                    "Альбомов без года в библиотеке нет — и десятилетий тоже",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                else -> LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                    items(list) { d ->
+                        TextButton(
+                            onClick = {
+                                onDismiss()
+                                UiState.push(Screen.Smart("decade", decade = d.decade))
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "${d.decade}-е",
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    trackCountLabel(d.count),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    )
 }

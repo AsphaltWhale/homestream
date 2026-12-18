@@ -18,6 +18,7 @@ data class Track(
     val codec: String?,
     val fileSize: Long?,
     val hasCover: Boolean,
+    val genre: String?,
     val streamUrl: String,
     val hlsUrl: String,
     val coverUrl: String,
@@ -45,6 +46,7 @@ data class Track(
             codec = o.optStr("codec"),
             fileSize = o.optLongOrNull("file_size"),
             hasCover = o.optInt("has_cover", 0) == 1,
+            genre = o.optStr("genre"),
             streamUrl = o.optString("stream_url", ""),
             hlsUrl = o.optString("hls_url", ""),
             coverUrl = o.optString("cover_url", ""),
@@ -64,6 +66,7 @@ data class Track(
             .put("codec", t.codec ?: "")
             .put("file_size", t.fileSize ?: JSONObject.NULL)
             .put("has_cover", if (t.hasCover) 1 else 0)
+            .put("genre", t.genre ?: "")
             .put("stream_url", t.streamUrl)
             .put("hls_url", t.hlsUrl)
             .put("cover_url", t.coverUrl)
@@ -109,6 +112,12 @@ data class AlbumDetail(
 }
 
 data class Artist(val id: Int, val name: String)
+
+/** M9: жанр библиотеки со счётчиком треков (/api/smart/genres). */
+data class Genre(val name: String, val count: Int)
+
+/** M9: десятилетие альбомов со счётчиком треков (/api/smart/decades). */
+data class Decade(val decade: Int, val count: Int)
 
 data class PlaylistSummary(val id: Int, val name: String, val trackCount: Int)
 

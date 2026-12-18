@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,6 +63,7 @@ fun AlbumScreen(albumId: Int, title: String) {
     var error by remember { mutableStateOf<String?>(null) }
     var reloadKey by remember { mutableStateOf(0) }
     var pickerTrackId by remember { mutableStateOf<Int?>(null) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(albumId, reloadKey) {
         try {
@@ -107,7 +109,18 @@ fun AlbumScreen(albumId: Int, title: String) {
                             d.artist?.let {
                                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            val meta = listOfNotNull(d.year?.toString(), trackCountLabel(tracks.size)).joinToString(" · ")
+                            // M9: доминирующий жанр альбома — по тегам его треков.
+                            val genre = tracks.mapNotNull { it.genre }
+                                .groupingBy { it.lowercase() }
+                                .eachCount()
+                                .maxByOrNull { it.value }
+                                ?.key
+                                ?.replaceFirstChar { it.uppercase() }
+                            val meta = listOfNotNull(
+                                d.year?.toString(),
+                                trackCountLabel(tracks.size),
+                                genre,
+                            ).joinToString(" · ")
                             Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -127,6 +140,14 @@ fun AlbumScreen(albumId: Int, title: String) {
                             enabled = tracks.isNotEmpty(),
                             modifier = Modifier.weight(1f),
                         ) { Text("Вперемешку") }
+                        OutlinedButton(
+                            onClick = { launchRadio(scope, albumId = albumId) },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Default.Radio, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Радио")
+                        }
                     }
                     if (tracks.isEmpty()) {
                         EmptyState("В альбоме нет треков", Modifier.fillMaxSize())
@@ -156,6 +177,7 @@ fun ArtistScreen(artistId: Int, name: String) {
     var data by remember { mutableStateOf<Pair<String, List<Album>>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var reloadKey by remember { mutableStateOf(0) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(artistId, reloadKey) {
         try {
@@ -194,6 +216,20 @@ fun ArtistScreen(artistId: Int, name: String) {
                     .fillMaxSize(),
                 contentPadding = PaddingValues(vertical = 8.dp),
             ) {
+                item {
+                    // M9: радио от исполнителя (аналог кнопки на web ArtistView).
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                    ) {
+                        OutlinedButton(onClick = { launchRadio(scope, artistId = artistId) }) {
+                            Icon(Icons.Default.Radio, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Радио исполнителя")
+                        }
+                    }
+                }
                 items(d.second) { album ->
                     Row(
                         Modifier

@@ -197,4 +197,43 @@ object Api {
     fun removeFromPlaylist(playlistId: Int, trackId: Int) {
         requestJson("DELETE", "/api/playlists/$playlistId/items/$trackId")
     }
+
+    // ---- M9: умные плейлисты и радио (/api/smart) ----
+
+    fun smartGenres(): List<Genre> {
+        val res = requestJson("GET", "/api/smart/genres")
+        val arr = res.optJSONArray("items") ?: return emptyList()
+        return (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            Genre(o.optString("genre", ""), o.optInt("count", 0))
+        }
+    }
+
+    fun smartDecades(): List<Decade> {
+        val res = requestJson("GET", "/api/smart/decades")
+        val arr = res.optJSONArray("items") ?: return emptyList()
+        return (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            Decade(o.optInt("decade", 0), o.optInt("count", 0))
+        }
+    }
+
+    /** Умная выборка: kind = recent|frequent|new|random|genre|decade. */
+    fun smartTracks(kind: String, genre: String? = null, decade: Int? = null, limit: Int = 200): List<Track> {
+        val qs = StringBuilder("/api/smart/tracks?kind=$kind&limit=$limit")
+        if (!genre.isNullOrBlank()) qs.append("&genre=").append(URLEncoder.encode(genre, "UTF-8"))
+        if (decade != null) qs.append("&decade=$decade")
+        val res = requestJson("GET", qs.toString())
+        return res.optTrackList("items")
+    }
+
+    /** Радио вокруг «затравки» (исполнитель/альбом/трек): seed → альбом → исполнитель → жанр → случайное. */
+    fun radio(artistId: Int? = null, albumId: Int? = null, trackId: Int? = null, limit: Int = 100): List<Track> {
+        val qs = StringBuilder("/api/smart/radio?limit=$limit")
+        if (artistId != null) qs.append("&artist_id=$artistId")
+        if (albumId != null) qs.append("&album_id=$albumId")
+        if (trackId != null) qs.append("&track_id=$trackId")
+        val res = requestJson("GET", qs.toString())
+        return res.optTrackList("items")
+    }
 }

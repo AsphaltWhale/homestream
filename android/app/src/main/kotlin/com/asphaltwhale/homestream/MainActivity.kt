@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
@@ -55,6 +56,7 @@ import com.asphaltwhale.homestream.ui.PlaylistScreen
 import com.asphaltwhale.homestream.ui.PlayerHolder
 import com.asphaltwhale.homestream.ui.Screen
 import com.asphaltwhale.homestream.ui.Session
+import com.asphaltwhale.homestream.ui.SmartScreen
 import com.asphaltwhale.homestream.ui.Tab
 import com.asphaltwhale.homestream.ui.UiState
 import kotlinx.coroutines.delay
@@ -155,6 +157,7 @@ fun AppRoot() {
                 is Screen.Album -> AlbumScreen(top.id, top.title)
                 is Screen.Artist -> ArtistScreen(top.id, top.name)
                 is Screen.Playlist -> PlaylistScreen(top.id, top.name)
+                is Screen.Smart -> SmartScreen(top.kind, top.genre, top.decade)
             }
             if (UiState.showNowPlaying && PlayerHolder.hasQueue()) {
                 NowPlayingSheet(onDismiss = { UiState.showNowPlaying = false })
@@ -165,6 +168,7 @@ fun AppRoot() {
 
 private fun tabIcon(tab: Tab): ImageVector = when (tab) {
     Tab.TRACKS -> Icons.Default.MusicNote
+    Tab.BROWSE -> Icons.Default.Explore
     Tab.ALBUMS -> Icons.Default.Album
     Tab.ARTISTS -> Icons.Default.Person
     Tab.PLAYLISTS -> Icons.Default.QueueMusic

@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -49,6 +50,7 @@ import com.asphaltwhale.homestream.net.Api
 import com.asphaltwhale.homestream.net.PlaylistSummary
 import com.asphaltwhale.homestream.net.Prefs
 import com.asphaltwhale.homestream.net.Track
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -119,7 +121,7 @@ fun TrackRow(
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyLarge,
             )
-            val sub = listOfNotNull(track.artist, track.album).joinToString(" · ")
+            val sub = listOfNotNull(track.artist, track.album, track.genre).joinToString(" · ")
             if (sub.isNotEmpty()) {
                 Text(
                     sub,
@@ -135,10 +137,37 @@ fun TrackRow(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        val scope = rememberCoroutineScope()
+        IconButton(onClick = { launchRadio(scope, trackId = track.id) }) {
+            Icon(Icons.Default.Radio, contentDescription = "Радио от этого трека")
+        }
         if (onAddToPlaylist != null) {
             IconButton(onClick = onAddToPlaylist) {
                 Icon(Icons.Default.MoreVert, contentDescription = "Добавить в плейлист")
             }
+        }
+    }
+}
+
+/**
+ * Запустить радио от «затравки» (аналог web smart.js): загрузить очередь
+ * seed → альбом → исполнитель → жанр → случайное и сразу начать играть.
+ */
+fun launchRadio(scope: CoroutineScope, artistId: Int? = null, albumId: Int? = null, trackId: Int? = null) {
+    scope.launch {
+        try {
+            val items = withContext(Dispatchers.IO) { Api.radio(artistId, albumId, trackId) }
+            if (items.isEmpty()) {
+                UiState.toast("Радио: нечего воспроизвести")
+            } else {
+                PlayerHolder.playQueue(items, 0)
+                UiState.toast("📻 Радио: ${trackCountLabel(items.size)}")
+            }
+        } catch (e: Exception) {
+            UiState.toast(
+                if (e is Api.ApiError) "Радио: сервер вернул ошибку ${e.status}"
+                else "Не удалось запустить радио"
+            )
         }
     }
 }
