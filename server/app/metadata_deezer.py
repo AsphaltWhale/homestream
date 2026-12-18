@@ -25,7 +25,7 @@ from .metadata import MetadataError, _to_int, title_similarity
 log = logging.getLogger("homestream.metadata.deezer")
 
 USER_AGENT = (
-    "Homestream/0.2.1 (self-hosted music server; "
+    "Homestream/0.3.0 (self-hosted music server; "
     "https://github.com/AsphaltWhale/homestream)"
 )
 API_BASE_URL = "https://api.deezer.com"
