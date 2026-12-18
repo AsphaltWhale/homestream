@@ -1,9 +1,9 @@
-"""Admin endpoints: user management, rescan."""
+"""Admin endpoints: user management, rescan, update check."""
 from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -15,6 +15,7 @@ from ..models import User
 from ..schemas import UserCreate
 from ..security import hash_password
 from ..scanner import full_scan_threadsafe
+from .. import updates
 
 log = logging.getLogger("homestream.admin")
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -57,3 +58,13 @@ async def rescan(_=Depends(require_admin)):
     settings = get_settings()
     stats = await run_in_threadpool(full_scan_threadsafe, settings.music_dir)
     return stats
+
+
+@router.get("/updates")
+async def update_status(force: bool = Query(default=False), _=Depends(require_admin)):
+    """Current-vs-latest version (M8 updater).
+
+    Cached for a day; ?force=true bypasses the cache. Disabled installs
+    (HS_UPDATE_CHECK=0) get {"enabled": false} without any network call.
+    """
+    return await run_in_threadpool(updates.get_status, force)

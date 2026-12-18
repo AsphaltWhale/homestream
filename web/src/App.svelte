@@ -17,6 +17,7 @@
   import PlaylistsView from './components/PlaylistsView.svelte';
   import PlaylistView from './components/PlaylistView.svelte';
   import SmartView from './components/SmartView.svelte';
+  import UpdateBanner from './components/UpdateBanner.svelte';
 
   let searchInput = '';
   let debounceT = 0;
@@ -67,6 +68,9 @@
         />
         <span class="muted">треки · альбомы · исполнители</span>
       </div>
+      {#if $user.role === 'admin'}
+        <UpdateBanner />
+      {/if}
       <div class="content">
         {#if section === 'tracks'}
           <TracksView />

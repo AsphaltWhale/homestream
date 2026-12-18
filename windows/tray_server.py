@@ -6,7 +6,10 @@ Two modes of the same PyInstaller exe:
                                   HomestreamServer Windows service: shows
                                   its status, opens the web UI, restarts
                                   and stops it (tray right-click -> Exit
-                                  stops the service).
+                                  stops the service), and checks GitHub
+                                  Releases for updates (M8): "Проверить
+                                  обновления…" downloads the new setup and
+                                  hands the upgrade over to it.
   HomestreamServer.exe --server   Run the HTTP server in the foreground.
                                   This is what the Windows service runs
                                   (via the WinSW wrapper); also handy for
@@ -52,6 +55,11 @@ from pathlib import Path
 
 SERVICE_NAME = "HomestreamServer"
 CREATE_NO_WINDOW = 0x08000000  # DETACHED_PROCESS | CREATE_NO_WINDOW
+
+# M8 updater: the tray checks GitHub Releases directly (the installed server
+# may be older than the check itself) and offers to run the new setup.
+REPO_API = "https://api.github.com/repos/AsphaltWhale/homestream/releases/latest"
+RELEASES_PAGE = "https://github.com/AsphaltWhale/homestream/releases"
 
 DEFAULTS = {
     "host": "127.0.0.1",
@@ -117,6 +125,196 @@ def probe(timeout: float = 2.0) -> bool:
             return resp.status == 200
     except OSError:
         return False
+
+
+# --------------------------------------------------------------------------
+# Updates (M8): GitHub Releases -> download the new setup -> run it
+# --------------------------------------------------------------------------
+
+def installed_version() -> str | None:
+    """Version of this installation, or None when unknown (dev run).
+
+    The installer writes version.txt next to the exe; the registry key it
+    maintains (DisplayVersion, 64-bit machine-wide view) is the fallback.
+    """
+    try:
+        vf = app_dir() / "version.txt"
+        if vf.exists():
+            v = vf.read_text(encoding="utf-8").strip()
+            if v:
+                return v
+    except OSError:
+        pass
+    try:
+        import winreg
+
+        key_path = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\HomestreamServer"
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key_path, 0,
+                            winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as key:
+            v, _ = winreg.QueryValueEx(key, "DisplayVersion")
+            return str(v).strip() or None
+    except OSError:
+        return None
+
+
+def version_tuple(text: str | None) -> tuple[int, ...]:
+    """'v1.2.3' -> (1, 2, 3); missing/odd values sort as 0."""
+    parts = []
+    for chunk in (text or "").strip().lstrip("vV").split("."):
+        digits = ""
+        for ch in chunk:
+            if ch.isdigit():
+                digits += ch
+            else:
+                break
+        parts.append(int(digits) if digits else 0)
+    return tuple(parts) or (0,)
+
+
+def _github_latest(timeout: float = 10.0) -> dict:
+    req = urllib.request.Request(
+        REPO_API,
+        headers={
+            "User-Agent": f"Homestream/{installed_version() or 'tray'}",
+            "Accept": "application/vnd.github+json",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _download(url: str, dest: Path, on_progress=None) -> None:
+    """Stream a release asset to disk; on_progress(done_bytes, total|0)."""
+    req = urllib.request.Request(url, headers={"User-Agent": "Homestream/tray"})
+    with urllib.request.urlopen(req, timeout=60) as resp, open(dest, "wb") as fh:
+        total = int(resp.headers.get("Content-Length") or 0)
+        done = 0
+        while True:
+            chunk = resp.read(1 << 20)
+            if not chunk:
+                break
+            fh.write(chunk)
+            done += len(chunk)
+            if on_progress:
+                on_progress(done, total)
+
+
+def _run_elevated(path: str, params: str = "") -> bool:
+    """Launch a requireAdministrator exe (UAC prompt), fallback to startfile."""
+    try:
+        import ctypes
+
+        rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", path, params or None, None, 1)
+        if int(rc) > 32:
+            return True
+    except OSError:
+        pass
+    try:
+        os.startfile(path)  # type: ignore[attr-defined] — Windows only
+        return True
+    except OSError:
+        return False
+
+
+def check_updates(icon, cfg: dict) -> None:
+    """Tray menu action: check GitHub, offer to install, hand over to setup.
+
+    Runs in a worker thread (icon.title is updated for feedback). On success
+    the tray exits right after spawning the installer — the setup replaces
+    the exe and re-registers the service itself, and a running tray would
+    lock the files.
+    """
+    import tempfile
+
+    def work():
+        icon.title = "Homestream — проверка обновлений…"
+        try:
+            data = _github_latest()
+        except Exception as exc:  # noqa: BLE001 — offline tray must not crash
+            _message_box(
+                f"Не удалось проверить обновления: {exc}\n\n"
+                f"Релизы: {RELEASES_PAGE}",
+                "Homestream — обновления",
+            )
+            icon.title = "Homestream"
+            return
+
+        cur = installed_version()
+        tag = str(data.get("tag_name") or "")
+        if cur is None:
+            _message_box(
+                "Не удалось определить установленную версию (запуск без установщика?).\n\n"
+                f"Последний релиз: {tag or RELEASES_PAGE}\n{RELEASES_PAGE}",
+                "Homestream — обновления",
+            )
+            webbrowser.open(RELEASES_PAGE)
+            icon.title = "Homestream"
+            return
+        if version_tuple(tag) <= version_tuple(cur):
+            _message_box(f"У вас последняя версия ({cur}).", "Homestream — обновления")
+            icon.title = "Homestream"
+            return
+
+        asset = next(
+            (a for a in data.get("assets") or []
+             if str(a.get("name", "")).endswith("-x64-setup.exe")),
+            None,
+        )
+        if not asset or not asset.get("browser_download_url"):
+            _message_box(
+                f"В релизе {tag} нет Windows-установщика.\n{asset and RELEASES_PAGE}",
+                "Homestream — обновления",
+            )
+            icon.title = "Homestream"
+            return
+
+        import ctypes
+
+        ans = ctypes.windll.user32.MessageBoxW(
+            0,
+            f"Доступна версия {tag} (установлена {cur}).\n"
+            "Скачать и установить сейчас? (~60 МБ, сервер ненадолго остановится)",
+            "Homestream — обновления",
+            0x24,  # MB_ICONQUESTION | MB_YESNO
+        )
+        if ans != 6:  # IDYES
+            icon.title = "Homestream"
+            return
+
+        dest = Path(tempfile.gettempdir()) / str(asset["name"])
+
+        def progress(done: int, total: int) -> None:
+            if total:
+                icon.title = f"Homestream — загрузка {done * 100 // total}%"
+            else:
+                icon.title = f"Homestream — загружено {done // (1 << 20)} МБ"
+
+        try:
+            _download(str(asset["browser_download_url"]), dest, progress)
+        except Exception as exc:  # noqa: BLE001
+            dest.unlink(missing_ok=True)
+            _message_box(f"Не удалось скачать установщик: {exc}", "Homestream — обновления")
+            icon.title = "Homestream"
+            return
+
+        icon.title = "Homestream — запуск установщика…"
+        # hand the current music folder to the setup so the upgrade wizard
+        # comes pre-filled (Windows paths never contain a quote character)
+        music = str(cfg.get("music_dir") or "")
+        params = f'/MUSICDIR:"{music}"' if music else ""
+        if not _run_elevated(str(dest), params):
+            _message_box(
+                "Не удалось запустить установщик автоматически.\n"
+                f"Файл сохранён: {dest}",
+                "Homestream — обновления",
+            )
+            return
+        # let the UAC prompt + setup startup get going, then get out of the
+        # way: the installer stops the service and replaces the exe itself
+        time.sleep(3.0)
+        icon.stop()
+
+    threading.Thread(target=work, daemon=True).start()
 
 
 # --------------------------------------------------------------------------
@@ -323,6 +521,7 @@ def tray_mode() -> None:
         Menu(
             MenuItem("Открыть веб-интерфейс", lambda: open_web(), default=True),
             MenuItem("Перезапустить сервер", lambda: restart_server()),
+            MenuItem("Проверить обновления…", lambda: check_updates(icon, cfg)),
             Menu.SEPARATOR,
             MenuItem("Выход", lambda: quit_app()),
         ),

@@ -1,16 +1,16 @@
 # Homestream
 
 [![CI](https://github.com/AsphaltWhale/homestream/actions/workflows/ci.yml/badge.svg)](https://github.com/AsphaltWhale/homestream/actions/workflows/ci.yml)
-[![Release v0.3.0](https://img.shields.io/badge/release-v0.3.0-blue)](https://github.com/AsphaltWhale/homestream/releases/tag/v0.3.0)
+[![Release v0.4.0](https://img.shields.io/badge/release-v0.4.0-blue)](https://github.com/AsphaltWhale/homestream/releases/tag/v0.4.0)
 
 Личный стриминговый сервис «как Spotify», но из своей коллекции аудиофайлов.
 
-## Готовые сборки (v0.3.0)
-- 🐳 **Сервер (Docker):** `docker pull ghcr.io/asphaltwhale/homestream-server:v0.3.0` — или tar.gz-архив в релизе
-- 🪟 **Windows:** `Homestream_0.3.0_x64-setup.exe` (NSIS, x64)
+## Готовые сборки (v0.4.0)
+- 🐳 **Сервер (Docker):** `docker pull ghcr.io/asphaltwhale/homestream-server:v0.4.0` — или tar.gz-архив в релизе
+- 🪟 **Windows:** `Homestream_0.4.0_x64-setup.exe` (NSIS, x64)
 - 📱 **Android:** `homestream-v0.1.0-android-debug.apk` (minSdk 26, debug-подпись)
 
-Все артефакты: [релиз v0.3.0](https://github.com/AsphaltWhale/homestream/releases/tag/v0.3.0)
+Все артефакты: [релиз v0.4.0](https://github.com/AsphaltWhale/homestream/releases/tag/v0.4.0)
 
 ## Концепция
 - Сервер сканирует заданную папку с музыкой, строит библиотеку (метаданные, обложки).
@@ -19,6 +19,7 @@
 - Стриминг: lossless-оригинал + адаптивная HLS-лестница 96/160/320 kbps AAC с ленивым транскодом и LRU-кэшем (FFmpeg).
 
 ## Статус
+✅ M8 (обновления): сервер проверяет GitHub Releases на новую версию (`GET /api/admin/updates`, кэш на сутки, `HS_UPDATE_CHECK=0` отключает) и показывает админу баннер «доступна версия X»; Windows-трей умеет «Проверить обновления…» — сам скачает новый установщик из релиза и запустит его (установщик при обновлении сохраняет службу/данные и получает папку музыки из трея заранее). Подробности — в секции «Обновления» ниже.
 ✅ M7 (метаданные): после скана библиотеки сервер автоматически ищет необогащённые альбомы и переписывает отображаемые поля в БД — названия треков, номера треков/дисков, название альбома, год, кредиты исполнителей. Аудиофайлы не изменяются никогда. Для админа — кнопка «Обновить метаданные» с окном выбора кандидата на странице альбома. **Основной источник — Deezer** (публичное API, доступен из любой сети, отдаёт жанры альбомов); канонический MusicBrainz переключается через `HS_METADATA_PROVIDER=musicbrainz`. Подробности — в секции «Метаданные» ниже.
 ✅ M6 (деплой и полировка): **статистика прослушивания** — сервер пишет каждый старт стрима (дедупликация повторов), API `/api/history`, `/api/stats/summary`, `/api/stats/top`, в SPA — страница «Статистика» (`#/stats`) с карточками, графиком по дням, топами и историей. **CI** — `.github/workflows/ci.yml` (pytest + сборка web; запустится после пуша на GitHub). **HTTPS/firewall** — руководство [docs/DEPLOY.md](docs/DEPLOY.md) (Caddy + Let's Encrypt / внутренняя CA для IP / правила ufw, firewalld, Windows).
 ✅ M5 (Android v1): нативный клиент Kotlin + Compose + Media3 готов и **проверен на живом устройстве** (Redmi, Android 14): логин, библиотека, воспроизведение оригинала/HLS, фоновое воспроизведение с медиа-уведомлением — end-to-end против локального сервера.
@@ -63,11 +64,11 @@ CLI: `python -m app.cli init-db | create-user USER PASS [--role user|admin] | re
 ## Запуск через Docker
 Готовый образ (собирается CI по тегу, лежит также архивом в [релизах](https://github.com/AsphaltWhale/homestream/releases)):
 ```bash
-docker pull ghcr.io/asphaltwhale/homestream-server:v0.3.0
+docker pull ghcr.io/asphaltwhale/homestream-server:v0.4.0
 docker run -d --name homestream -p 8000:8000 \
   -v /path/to/music:/music -v /path/to/data:/data \
   -e HS_ADMIN_PASSWORD=<password> \
-  ghcr.io/asphaltwhale/homestream-server:v0.3.0
+  ghcr.io/asphaltwhale/homestream-server:v0.4.0
 ```
 Или из исходников через compose:
 ```bash
@@ -82,6 +83,7 @@ NSIS-установщик (`windows/installer.nsi`) ставит сервер к
 - мастер спрашивает папку с музыкой (с валидацией пути) и логин/пароль администратора;
 - конфиг и данные живут в `%ProgramData%\Homestream` — служба под LocalSystem не видит `%LOCALAPPDATA%`, а конфиг переживает обновления;
 - служба `HomestreamServer` (обёртка WinSW) + трей-иконка: статус службы, открытие веб-UI, перезапуск, остановка;
+- автообновление (M8): в трей-меню «Проверить обновления…» — сервер проверяет GitHub Releases, при новой версии установщик скачивается и запускается сам (конфиг, библиотека и папка музыки сохраняются);
 - восстановление пароля: `HomestreamServer.exe reset-password <user> <password>`;
 - тихая установка `/S` намеренно не поддерживается: без UI нельзя передать папку музыки, установщик прерывается (страхующий guard в секции).
 
@@ -176,7 +178,24 @@ API (JWT, `/api/smart`):
 
 В SPA: пресеты умных плейлистов на странице плейлистов, страница `#/smart/<kind>` с выбором жанра/десятилетия (`SmartView`), кнопка «📻 Радио» на страницах альбома и исполнителя и в каждой строке трека.
 
+## Обновления (M8)
+
+**Сервер.** `GET /api/admin/updates` (только админ, `?force=true` — мимо кэша) сверяет установленную версию с последним тегом GitHub Releases. Результат кэшируется в `data/update_check.json` на сутки, при сетевых ошибках не падает (есть свежий кэш — отвечает им). `HS_UPDATE_CHECK=0` полностью отключает исходящую проверку (air-gapped-установки). В SPA для админа — баннер «Доступна новая версия X» под шапкой; скрывается по кнопке (до следующего релиза).
+
+**Windows.** Трей-меню «Проверить обновления…»: проверяет GitHub Releases напрямую (даже если сервер уже старой версии), сравнивает с установленной версией (`version.txt` рядом с exe, запасной путь — `DisplayVersion` в реестре) и, если есть новее: спрашивает подтверждение → качает установщик в `%TEMP%` (прогресс в тултипе трея) → запускает с UAC → трей завершается, чтобы не блокировать файлы. Установщик при обновлении останавливает старую службу, добивает процессы-удержатели exe (`taskkill`), пишет новый `version.txt`, сохраняет `%ProgramData%\Homestream` (БД + конфиг + библиотека) и получает папку музыки заранее аргументом `/MUSICDIR:"…"` от трея. Пароль админа при обновлении вводится заново — мастер этого не меняет.
+
+**Docker/Android.** Баннер показывает актуальную версию; обновление Docker — обычный `docker pull` нового тега. Android-клиент пока без экрана обновлений (умные плейлисты — план M9, см. TO DO).
+
 ## TO DO
+### M8 — обновления (завершён)
+- [x] Сервер: проверка GitHub Releases с суточным кэшем, `GET /api/admin/updates`, `HS_UPDATE_CHECK`
+- [x] SPA: баннер «Доступна новая версия» для админа
+- [x] Windows: трей «Проверить обновления…», `version.txt` + `/MUSICDIR` + taskkill в установщике
+
+### M9 — Android: умные плейлисты (план)
+- [ ] `/api/smart/*` в Android: жанры, десятилетия, подборки («недавно/часто/новое/случайное»), радио
+- [ ] Отображение жанра трека/альбома
+- [ ] Пересборка APK и обновление секции «Готовые сборки»
 ### M7 — следующие шаги (план, не обязательства)
 - [x] Метаданные: автопоиск после скана, выбор кандидатов в UI альбома, админ-API — основной источник Deezer, MusicBrainz переключается (`HS_METADATA_PROVIDER`, см. секцию выше)
 - [x] Умные плейлисты / радио: автогенерация по жанру, десятилетию, «часто играемое», похожие треки — второй этап M7, только после метаданных (см. секцию выше)

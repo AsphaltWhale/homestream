@@ -21,11 +21,12 @@ import time
 import httpx
 
 from .metadata import MetadataError, _to_int, title_similarity
+from .version import __version__
 
 log = logging.getLogger("homestream.metadata.deezer")
 
 USER_AGENT = (
-    "Homestream/0.3.0 (self-hosted music server; "
+    f"Homestream/{__version__} (self-hosted music server; "
     "https://github.com/AsphaltWhale/homestream)"
 )
 API_BASE_URL = "https://api.deezer.com"

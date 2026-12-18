@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     metadata_auto: bool = True
     metadata_provider: str = "deezer"
     metadata_base_url: str = "https://musicbrainz.org/ws/2"
+    # M8: updater — check GitHub releases for a newer version (admin panel
+    # banner + Windows tray). Result is cached for a day; HS_UPDATE_CHECK=0
+    # disables the outbound check entirely (air-gapped installs).
+    update_check: bool = True
 
     @property
     def bitrate_ladder(self) -> list[int]:

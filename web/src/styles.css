@@ -138,6 +138,17 @@ a { color: inherit; text-decoration: none; }
   max-width: 80vw;
 }
 
+/* M8 updater: "new version available" strip under the main header (admins) */
+.update-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 24px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+.update-banner .btn { margin-left: auto; padding: 4px 14px; font-size: 13px; }
+
 .spinner {
   width: 28px;
   height: 28px;

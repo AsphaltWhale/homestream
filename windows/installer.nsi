@@ -16,7 +16,7 @@ Unicode true
 !include "StrFunc.nsh"
 ${StrRep}
 
-!define VERSION "0.3.0"
+!define VERSION "0.4.0"
 Name "Homestream Server ${VERSION}"
 OutFile "..\build\homestream-server-${VERSION}-x64-setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Homestream"
@@ -42,6 +42,20 @@ Var ADMIN_PW
 Var MUSIC_INPUT
 Var PW_INPUT
 Var PROGRAM_DATA_DIR
+
+; ---- upgrade pre-fill (M8 updater) ----
+; The tray app spawns the setup with /MUSICDIR:"<path>" so an upgrade does
+; not force re-picking the music folder. Windows paths cannot contain a
+; quote character, so stripping quotes is safe here.
+.onInit:
+  GetParameters $R0
+  ${StrStr} $R1 $R0 "/MUSICDIR:"
+  StrCmp $R1 "" hsInitDone
+  ${StrRep} $R1 $R1 "/MUSICDIR:" ""
+  ${StrRep} $R1 $R1 '"' ""
+  StrCmp $R1 "" hsInitDone
+  StrCpy $MUSIC_DIR $R1
+  hsInitDone:
 
 ; ---- pages ----
 !insertmacro MUI_PAGE_WELCOME
@@ -138,12 +152,24 @@ Section "Homestream Server" SecMain
   ; Files (server exe + WinSW wrapper + icon)
   SetOutPath "$INSTDIR"
   File /r "..\build\dist\HomestreamServer\*.*"
+  ; version.txt next to the exe — the tray updater reads it to decide whether
+  ; an upgrade is needed (registry DisplayVersion is the fallback)
+  ClearErrors
+  FileOpen $R1 "$INSTDIR\version.txt" w
+  IfErrors +3
+  FileWrite $R1 "${VERSION}"
+  FileClose $R1
   ; ANSI->UTF-8 re-encoder used below (removed again by the uninstaller)
   File "hs-encode.ps1"
 
   ; ---- stop & remove a previous installation's service (if any) ----
   ExecWait 'net stop ${SERVICE_NAME}'
   ExecWait '"$INSTDIR\winsw.exe" uninstall'
+  ; A running tray app (or a stray server process) would lock the exe being
+  ; replaced — kill leftovers; the service itself is already stopped above.
+  nsExec::Exec 'taskkill /F /IM ${SERVICE_NAME}.exe'
+  Pop $0
+  Sleep 300
 
   ; ---- config.json (read by the service and the tray app) ----
   ; The service runs as LocalSystem, whose %LOCALAPPDATA% points into the

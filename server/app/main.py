@@ -18,6 +18,7 @@ from .models import User
 from .routers import admin, auth, library, playlists, smart, stats, stream, upload
 from .security import hash_password
 from .scanner import full_scan_threadsafe
+from .version import __version__
 
 log = logging.getLogger("homestream")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -80,7 +81,7 @@ async def lifespan(app: FastAPI):
     task.cancel()
 
 
-app = FastAPI(title="Homestream", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="Homestream", version=__version__, lifespan=lifespan)
 
 _settings = get_settings()
 app.add_middleware(
