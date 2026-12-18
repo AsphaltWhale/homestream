@@ -14,7 +14,10 @@
 Unicode true
 !include "MUI2.nsh"
 !include "StrFunc.nsh"
-${StrRep}
+; Declared at top level (the only place the library's make-func check allows);
+; afterwards the macros expand to calls of the generated functions anywhere.
+${Using:StrFunc} StrRep
+${Using:StrFunc} StrStr
 
 !define VERSION "0.4.0"
 Name "Homestream Server ${VERSION}"
@@ -47,15 +50,16 @@ Var PROGRAM_DATA_DIR
 ; The tray app spawns the setup with /MUSICDIR:"<path>" so an upgrade does
 ; not force re-picking the music folder. Windows paths cannot contain a
 ; quote character, so stripping quotes is safe here.
-.onInit:
-  GetParameters $R0
-  ${StrStr} $R1 $R0 "/MUSICDIR:"
+Function .onInit
+  ; $CMDLINE = full command line; /MUSICDIR:"<path>" is appended by the tray
+  ${StrStr} $R1 $CMDLINE "/MUSICDIR:"
   StrCmp $R1 "" hsInitDone
   ${StrRep} $R1 $R1 "/MUSICDIR:" ""
   ${StrRep} $R1 $R1 '"' ""
   StrCmp $R1 "" hsInitDone
   StrCpy $MUSIC_DIR $R1
   hsInitDone:
+FunctionEnd
 
 ; ---- pages ----
 !insertmacro MUI_PAGE_WELCOME
