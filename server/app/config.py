@@ -29,13 +29,13 @@ class Settings(BaseSettings):
     # within this window (seek/buffer re-requests shouldn't count as plays)
     play_dedup_s: int = 600
     # M7+: metadata enrichment — tidy track/album names after a scan.
-    # HS_METADATA_PROVIDER picks the source: "musicbrainz" (default, the
-    # canonical one) or "deezer" (fallback for networks where MusicBrainz is
-    # unreachable). Auto-pass runs in the background at ~1 request/second;
-    # HS_METADATA_AUTO=0 disables it, HS_METADATA_BASE_URL allows a
-    # MusicBrainz mirror.
+    # HS_METADATA_PROVIDER picks the source: "deezer" (default — reachable
+    # everywhere, no rate-limit etiquette beyond a gentle throttle) or
+    # "musicbrainz" (the canonical source, reachable only when the network
+    # allows it). Auto-pass runs in the background; HS_METADATA_AUTO=0
+    # disables it, HS_METADATA_BASE_URL allows a MusicBrainz mirror.
     metadata_auto: bool = True
-    metadata_provider: str = "musicbrainz"
+    metadata_provider: str = "deezer"
     metadata_base_url: str = "https://musicbrainz.org/ws/2"
 
     @property

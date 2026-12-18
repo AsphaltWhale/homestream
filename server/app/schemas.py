@@ -47,12 +47,13 @@ class PlaylistItemCreate(BaseModel):
 class ApplyMetadataRequest(BaseModel):
     """A metadata candidate chosen in the UI (or auto-run).
 
-    ``id`` is provider-specific (a MusicBrainz release-group id or a Deezer
-    album id). ``mb_release_group_id`` is the legacy MusicBrainz-only spelling
-    and is still accepted; it implies ``provider="musicbrainz"``.
+    ``id`` is provider-specific (a Deezer album id or a MusicBrainz
+    release-group id); ``provider`` defaults to the configured source
+    (Deezer). ``mb_release_group_id`` is the legacy MusicBrainz-only
+    spelling and is still accepted; it implies ``provider="musicbrainz"``.
     """
 
-    provider: str = Field(default="musicbrainz", pattern=r"^(musicbrainz|deezer)$")
+    provider: str | None = Field(default=None, pattern=r"^(musicbrainz|deezer)$")
     id: str | None = Field(default=None, min_length=4, max_length=64)
     mb_release_group_id: str | None = Field(
         default=None, min_length=16, max_length=64, pattern=r"^[0-9a-fA-F-]+$"
@@ -64,6 +65,10 @@ class ApplyMetadataRequest(BaseModel):
     def _require_one_id(self):
         if not self.id and not self.mb_release_group_id:
             raise ValueError("one of id / mb_release_group_id is required")
+        if self.provider is None:
+            # No explicit provider: the legacy mb_release_group_id spelling
+            # is MusicBrainz-only, everything else goes to the default source.
+            self.provider = "musicbrainz" if self.mb_release_group_id else "deezer"
         if self.mb_release_group_id and self.provider != "musicbrainz":
             raise ValueError("mb_release_group_id implies provider=musicbrainz")
         return self

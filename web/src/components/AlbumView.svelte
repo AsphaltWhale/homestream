@@ -69,7 +69,7 @@
       const res = await api(`/api/library/albums/${id}/apply-metadata`, {
         method: 'POST',
         body: {
-          provider: c.provider || 'musicbrainz',
+          provider: c.provider || 'deezer',
           id: c.id,
           title: c.title,
           artist: c.artist,

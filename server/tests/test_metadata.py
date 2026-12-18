@@ -94,6 +94,19 @@ def fake_mb(monkeypatch):
     return mb_mock(monkeypatch)
 
 
+@pytest.fixture()
+def mb_provider(monkeypatch):
+    """Pin the configured source to MusicBrainz.
+
+    Deezer is the default provider since 0.3.0, so tests exercising the
+    MusicBrainz search path must pin the source explicitly (mirrors the
+    ``deezer_provider`` fixture in test_metadata_deezer.py).
+    """
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "metadata_provider", "musicbrainz")
+
+
 _track_seq = 0
 
 
@@ -173,9 +186,47 @@ def test_fetch_flattens_single_disc(fake_mb):
     assert tracks[0]["artist_name"] == "Test Artist"
 
 
+# --- provider defaults (Deezer is the primary source) ------------------------
+
+def test_default_provider_is_deezer(monkeypatch):
+    """Fresh settings without HS_METADATA_PROVIDER pick Deezer."""
+    from app.config import Settings
+
+    monkeypatch.delenv("HS_METADATA_PROVIDER", raising=False)
+    assert Settings().metadata_provider == "deezer"
+
+
+def test_search_candidates_dispatches_to_deezer(monkeypatch):
+    """With the default source, search goes to Deezer, not MusicBrainz."""
+    from app import metadata_deezer
+    from app.config import get_settings
+
+    seen: list[tuple] = []
+    monkeypatch.setattr(get_settings(), "metadata_provider", "deezer")
+
+    def _fake_search(artist, title):
+        seen.append((artist, title))
+        return [{"id": "555", "provider": "deezer", "score": 0.9}]
+
+    monkeypatch.setattr(metadata_deezer, "search_deezer", _fake_search)
+    result = mb.search_candidates("Some Artist", "Some Album")
+    assert result[0]["provider"] == "deezer"
+    assert seen == [("Some Artist", "Some Album")]
+
+
+def test_apply_schema_resolves_provider():
+    """Omitted provider: default Deezer, legacy mb id implies MusicBrainz."""
+    from app.schemas import ApplyMetadataRequest
+
+    assert ApplyMetadataRequest(id="12345").provider == "deezer"
+    assert ApplyMetadataRequest(mb_release_group_id=RG_ID).provider == "musicbrainz"
+    explicit = ApplyMetadataRequest(provider="musicbrainz", mb_release_group_id=RG_ID)
+    assert explicit.provider == "musicbrainz"
+
+
 # --- endpoints --------------------------------------------------------------
 
-def test_identify_endpoint_is_read_only(fake_mb, client, auth):
+def test_identify_endpoint_is_read_only(fake_mb, mb_provider, client, auth):
     album_id = make_album()
     r = client.post(f"/api/library/albums/{album_id}/identify", headers=auth)
     assert r.status_code == 200, r.text
@@ -213,7 +264,7 @@ def test_identify_forbidden_for_plain_user(client, auth):
     assert r.status_code == 403
 
 
-def test_identify_surfaces_mb_failure(monkeypatch, client, auth):
+def test_identify_surfaces_mb_failure(monkeypatch, mb_provider, client, auth):
     def _boom(path, params=None):
         raise mb.MetadataError("MB is down")
 
@@ -302,7 +353,7 @@ ENRICH_RELEASE = {
 }
 
 
-def test_enrichment_pass(monkeypatch):
+def test_enrichment_pass(monkeypatch, mb_provider):
     mark_all_processed()  # albums from earlier tests must not enter the pass
     calls = mb_mock(monkeypatch, search=ENRICH_SEARCH, release=ENRICH_RELEASE)
     good_id = make_album(album_title="Greatest Hits Vol")

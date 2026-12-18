@@ -1,4 +1,4 @@
-"""Metadata enrichment (MusicBrainz, with a Deezer fallback).
+"""Metadata enrichment (Deezer by default, MusicBrainz selectable).
 
 Jellyfin-style flow for music: after a library scan (or on demand from the
 admin UI), search the metadata source for each album and, on a confident
@@ -8,9 +8,11 @@ instead of raw file names. Audio files are never modified; if a file changes
 on disk later, the scanner resyncs that track from its tags and the album
 can simply be identified again.
 
-MusicBrainz is the canonical source; when it is unreachable from a network,
-``HS_METADATA_PROVIDER=deezer`` switches the whole pipeline to Deezer (see
-metadata_deezer.py). Both providers produce the same candidate/track shapes,
+Deezer is the default source: its public API is reachable from virtually
+every network and carries album genres. MusicBrainz — the canonical source
+— stays available for networks that allow it via
+``HS_METADATA_PROVIDER=musicbrainz`` (see metadata_deezer.py for the
+Deezer client). Both providers produce the same candidate/track shapes,
 so search, scoring and apply logic are shared.
 
 MusicBrainz etiquette (the service enforces it):
@@ -222,7 +224,7 @@ def search_release_groups(artist: str | None, album_title: str | None) -> list[d
 # ---------------------------------------------------------------------------
 
 def _active_provider() -> str:
-    provider = (get_settings().metadata_provider or "musicbrainz").strip().lower()
+    provider = (get_settings().metadata_provider or "deezer").strip().lower()
     if provider not in ("musicbrainz", "deezer"):
         raise MetadataError(f"Unknown metadata provider: {provider}")
     return provider

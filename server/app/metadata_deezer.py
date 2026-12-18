@@ -1,11 +1,12 @@
-"""Deezer fallback metadata provider.
+"""Deezer metadata provider — the default enrichment source.
 
-MusicBrainz is the canonical enrichment source, but it can be unreachable
-from a given network (firewall blocks, outages). Deezer's public JSON API
-covers the same flow — album search plus a full track list with positions,
-discs, durations and per-track artists — at the cost of coarser data (no
-release groups, simpler artist credits). MusicBrainz stays the default;
-set ``HS_METADATA_PROVIDER=deezer`` to switch the whole pipeline over.
+Deezer's public JSON API is reachable from virtually every network (unlike
+MusicBrainz, which is often firewalled or unreachable) and covers the whole
+flow: album search plus a full track list with positions, discs, durations,
+per-track artists and album genres. The data is coarser than MusicBrainz
+(no release groups, simpler artist credits), which is the trade-off for
+reliability. ``HS_METADATA_PROVIDER=musicbrainz`` switches the pipeline
+back to the canonical source.
 
 Deezer etiquette mirrors the MusicBrainz client: honest User-Agent on every
 request, a global throttle of one request per 0.5 s, and back-off retries
